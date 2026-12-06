@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
       );
     }
     if (user.role === 'LOCAL') {
-      // Same as the list's visible scope: records in your level-2 org (ownerOrgId = currentOrgId) can have requests submitted;
+      // Same as the list's visible scope: records in your office (ownerOrgId = currentOrgId) can have requests submitted;
       // records where you are an owner/filler are also allowed
       const inOwnOrg = user.currentOrgId != null && record.ownerOrgId === user.currentOrgId;
       if (!inOwnOrg) {

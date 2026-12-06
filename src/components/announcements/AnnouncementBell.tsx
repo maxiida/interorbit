@@ -69,7 +69,7 @@ export function AnnouncementBell({ className }: { className?: string }) {
     return (
       <Link href="/announcements" className={`an3-bell${className ? ` ${className}` : ''}`} aria-label={count ? `Announcements, ${count} new` : 'Announcements'} title="Announcements">
         <Bell size={16} />
-        {count > 0 && <span className="an3-badge">{count}</span>}
+        {count > 0 && <span className="an3-badge" aria-hidden="true" />}
       </Link>
     )
   }
@@ -77,7 +77,7 @@ export function AnnouncementBell({ className }: { className?: string }) {
     <>
       <button type="button" className={`an3-bell${className ? ` ${className}` : ''}`} aria-label={count ? `Announcements, ${count} new` : 'Announcements'} title="Announcements" onClick={() => setOpen({})}>
         <Bell size={16} />
-        {count > 0 && <span className="an3-badge">{count}</span>}
+        {count > 0 && <span className="an3-badge" aria-hidden="true" />}
       </button>
       {open && <InboxPopup inbox={inbox} canReply={role === 'REGION'} focusId={open.focusId} onClose={() => setOpen(null)} />}
     </>

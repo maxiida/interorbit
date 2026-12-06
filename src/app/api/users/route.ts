@@ -112,7 +112,9 @@ async function mockUsersResponse(request: NextRequest) {
 
   const region = session.role === 'HQ' ? sp.get('region') || '' : session.effectiveRegion;
   const role = sp.get('role') || '';
+  // Only people with a sign-in account; the Directory tab reads the full staff list itself.
   return MOCK_PEOPLE
+    .filter((p) => p.hasAccount)
     .filter((p) => !region || p.region === region)
     .filter((p) => !role || p.role === role)
     .filter((p) => sp.get('includeInactive') === '1' || p.isActive)

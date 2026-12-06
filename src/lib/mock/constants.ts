@@ -1,4 +1,5 @@
 import { SEGMENT_NAMES } from '@/lib/segments';
+import { DEMO_OFFICES } from './offices';
 
 // Canonical 15-region list for demo/mock mode.
 // All mock data must use names from this list.
@@ -27,24 +28,10 @@ export const TARGET_LIST = SEGMENT_NAMES;
 
 export type TargetItem = string;
 
-// Local offices per region used in demo filtering.
-export const REGION_LOCAL_OFFICES: Record<string, string[]> = {
-  'California': ['Los Angeles Office', 'San Diego Office', 'San Francisco Office'],
-  'Texas': ['Houston Office', 'Dallas Office'],
-  'New York': ['New York City Office', 'Buffalo Office'],
-  'Florida': ['Miami Office', 'Orlando Office'],
-  'Illinois': ['Chicago Office', 'Naperville Office'],
-  'Pennsylvania': ['Philadelphia Office', 'Pittsburgh Office'],
-  'New Jersey': ['Newark Office', 'Jersey City Office'],
-  'Washington': ['Seattle Office', 'Spokane Office'],
-  'New England': ['Boston Office', 'Hartford Office'],
-  'Mid-Atlantic': ['Washington, DC Office', 'Baltimore Office'],
-  'Southeast': ['Atlanta Office', 'Charlotte Office'],
-  'Great Lakes': ['Detroit Office', 'Columbus Office'],
-  'Central Plains': ['Kansas City Office', 'St. Louis Office'],
-  'Mountain West': ['Denver Office', 'Phoenix Office'],
-  'Oregon': ['Portland Office', 'Salem Office'],
-};
+// Local offices per region used in demo filtering (from the office directory in ./offices).
+export const REGION_LOCAL_OFFICES: Record<string, string[]> = Object.fromEntries(
+  REGION_LIST.map((region) => [region, DEMO_OFFICES.filter((office) => office.region === region).map((office) => office.name)]),
+);
 
 // Main cities per region used by demo dashboards.
 export const REGION_CITIES: Record<string, string[]> = {

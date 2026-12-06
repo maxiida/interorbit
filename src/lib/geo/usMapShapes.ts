@@ -2,7 +2,7 @@
  * SVG path data for the US state map. Uses the pre-projected (Albers USA, 975×610)
  * us-atlas topology, so no runtime projection is needed: paths are computed once per bundle.
  */
-import { geoPath } from 'd3-geo'
+import { geoAlbersUsa, geoPath } from 'd3-geo'
 import { feature, mesh } from 'topojson-client'
 import type { GeometryCollection, Topology } from 'topojson-specification'
 import statesTopology from 'us-atlas/states-albers-10m.json'
@@ -17,6 +17,8 @@ export interface UsStateShape {
   region: string
   d: string
   centroid: [number, number]
+  /** [[x0, y0], [x1, y1]] in map units */
+  bounds: [[number, number], [number, number]]
 }
 
 type StatesTopology = Topology<{ states: GeometryCollection<{ name: string }>; nation: GeometryCollection }>
@@ -51,6 +53,7 @@ export const US_STATE_SHAPES: UsStateShape[] = stateFeatures.flatMap((f) => {
     region: REGION_BY_CODE.get(code) || '',
     d: path(f) || '',
     centroid: path.centroid(f) as [number, number],
+    bounds: path.bounds(f) as [[number, number], [number, number]],
   }]
 })
 
@@ -67,3 +70,11 @@ export const US_REGION_BORDERS =
 
 /** National outline. */
 export const US_NATION_OUTLINE = path(mesh(topology, topology.objects.states, (a, b) => a === b)) || ''
+
+/** The projection the pre-projected atlas was drawn with, so lon/lat points land on the state shapes. */
+const projection = geoAlbersUsa().scale(1300).translate([487.5, 305])
+
+/** [longitude, latitude] -> map units, or null outside the drawn map. */
+export function projectLonLat(lonLat: [number, number]): [number, number] | null {
+  return projection(lonLat) as [number, number] | null
+}

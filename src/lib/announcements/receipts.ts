@@ -37,7 +37,7 @@ function mem(): Mem {
     reads,
     nextId: 5,
     replies: [
-      { id: 1, announcementId: 8003, userName: 'Daniel Brooks', region: 'Texas', content: 'Can utilities that already sit on another region’s list count for us too? Two of ours operate in both Texas and Oklahoma.', isHandled: false, answer: '', createdAt: ago(0, 6) },
+      { id: 1, announcementId: 8004, userName: 'Daniel Brooks', region: 'Texas', content: 'Can utilities that already sit on another region’s list count for us too? Two of ours operate in both Texas and Oklahoma.', isHandled: false, answer: '', createdAt: ago(0, 6) },
       { id: 2, announcementId: 8001, userName: 'Maria Lopez', region: 'Florida', content: 'Three of our overdue contacts left their roles. Transfer requests are in; can approvals be expedited this week?', isHandled: false, answer: '', createdAt: ago(0, 7) },
       { id: 3, announcementId: 8003, userName: 'Kevin O’Neil', region: 'Great Lakes', content: 'Is the end-of-month deadline Dec 31 or the last working day?', isHandled: false, answer: '', createdAt: ago(1, 2) },
       { id: 4, announcementId: 8004, userName: 'Priya Raman', region: 'California', content: 'LA and SF have named owners for their two largest gaps. San Diego will confirm Monday.', isHandled: true, answer: 'Thanks, noted.', createdAt: ago(2) },

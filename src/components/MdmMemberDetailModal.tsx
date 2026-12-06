@@ -20,6 +20,7 @@ import type { MdmMemberResult } from '@/components/MemberSearchDropdown';
 import { safeOrgName } from '@/lib/userRole';
 import { useRouter } from 'next/navigation';
 import OfficePanel from '@/components/members/OfficePanel';
+import { HQ_OFFICE } from '@/lib/mock/offices';
 import { findRosterMember, memberToMdm } from '@/lib/mock/roster';
 import { RELATIONSHIP_STRENGTHS, STRENGTH_COLORS } from '@/lib/relationshipModel';
 
@@ -107,9 +108,9 @@ export default function MdmMemberDetailModal({
   const rosterHit = findRosterMember(member.name);
   const safeOrg = safeOrgName(member.organizationName) || rosterHit?.office || '';
   const rawRegion = (isBase ? accountDetail?.region : undefined) || member.systemAccount?.region || rosterHit?.region || '';
-  // HQ works out of the San Francisco office, so its region is California
-  const regionName = rawRegion === 'HQ' ? 'California' : rawRegion;
-  const officeLabel = safeOrg === 'HQ' ? 'HQ · San Francisco' : safeOrg;
+  // HQ is its own region in the demo, working out of the San Jose headquarters
+  const regionName = rawRegion;
+  const officeLabel = safeOrg === 'HQ' ? `HQ · ${HQ_OFFICE.city}` : safeOrg;
   const manager = leaderName ? findRosterMember(leaderName) : null;
   const managerTitle = manager?.title || EXEC_TITLES[leaderName];
   const mix = rosterHit && rosterHit.name === member.name ? rosterHit.mix : null;
@@ -380,10 +381,10 @@ function InfoRow({
           title={error || 'Open profile'}
           style={{ flex: 1, minWidth: 0, background: 'none', border: 0, padding: 0, font: 'inherit', fontSize: 13.5, color: error ? 'var(--warning)' : 'var(--text-primary)', textAlign: 'right', cursor: 'pointer', display: 'inline-flex', justifyContent: 'flex-end', alignItems: 'center', gap: 6 }}
         >
-          {!error && prefix}
-          {error || value}
-          {!error && note && <span style={{ color: 'var(--text-dim)', fontSize: 12 }}>· {note}</span>}
-          <CaretRight size={11} style={{ opacity: 0.6 }} />
+          {!error && prefix && <span style={{ flex: 'none', display: 'inline-flex' }}>{prefix}</span>}
+          <span style={{ flex: 'none', whiteSpace: 'nowrap' }}>{error || value}</span>
+          {!error && note && <span title={note} style={{ minWidth: 0, color: 'var(--text-dim)', fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>· {note}</span>}
+          <CaretRight size={11} style={{ opacity: 0.6, flex: 'none' }} />
         </button>
       ) : (
         <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: 'var(--text-primary)', textAlign: 'right', overflowWrap: 'anywhere' }}>

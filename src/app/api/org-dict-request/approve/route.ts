@@ -5,7 +5,7 @@ import { notifyUser } from '@/lib/notify';
 import { USE_DB, dbUnavailable, demoSessionForbidden } from '@/lib/db';
 import { nowLocal } from '@/lib/appTime';
 
-// POST /api/org-dict-request/approve - HQ approves a level-2 org change request
+// POST /api/org-dict-request/approve - HQ approves a office change request
 export async function POST(request: NextRequest) {
   if (!USE_DB) return dbUnavailable();
   try {
@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     if (USE_DB && user?.isMock) return demoSessionForbidden();
     if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
     if (user.role !== 'HQ') {
-      return NextResponse.json({ error: 'Only HQ admins can approve level-2 org changes' }, { status: 403 });
+      return NextResponse.json({ error: 'Only HQ admins can approve office changes' }, { status: 403 });
     }
 
     const body = await request.json();
@@ -116,14 +116,14 @@ export async function POST(request: NextRequest) {
     const passed = action === 'approve';
     await notifyUser(
       req.requestedByUserId,
-      `[${req.region}]-${typeLabel} level-2 org-[${targetName}]-${passed ? 'Approved' : 'Rejected'}`,
-      `Your request to ${typeLabel} level-2 org "${targetName}" was ${passed ? 'approved by HQ' : 'rejected by HQ'}${decisionComment ? `; comment: ${decisionComment}` : ''}.`,
+      `[${req.region}]-${typeLabel} office-[${targetName}]-${passed ? 'Approved' : 'Rejected'}`,
+      `Your request to ${typeLabel} office "${targetName}" was ${passed ? 'approved by HQ' : 'rejected by HQ'}${decisionComment ? `; comment: ${decisionComment}` : ''}.`,
       '/members',
     );
 
     return NextResponse.json({ success: true, data: updated });
   } catch (error) {
-    console.error('Failed to approve level-2 org change request:', error);
+    console.error('Failed to approve office change request:', error);
     return NextResponse.json({ error: 'Approval failed: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }

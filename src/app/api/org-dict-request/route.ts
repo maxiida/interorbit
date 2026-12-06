@@ -17,7 +17,7 @@ function buildReadableOrgDictRequestWhere(user: { role: string; effectiveRegion?
     : { id: '__no_visible_org_dict_requests__' };
 }
 
-// POST /api/org-dict-request - REGION submits a level-2 org change request
+// POST /api/org-dict-request - REGION submits a office change request
 export async function POST(request: NextRequest) {
   if (!USE_DB) return dbUnavailable();
   try {
@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     if (USE_DB && user?.isMock) return demoSessionForbidden();
     if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
     if (!isRegionRole(user.role)) {
-      return NextResponse.json({ error: 'Only region admins can submit level-2 org change requests' }, { status: 403 });
+      return NextResponse.json({ error: 'Only region admins can submit office change requests' }, { status: 403 });
     }
 
     const body = await request.json();
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
     const region = normalizeRegionName(String(body.region || '').trim());
     if (!region) return NextResponse.json({ error: 'Region is required' }, { status: 400 });
     if (region !== normalizeRegionName(user.effectiveRegion)) {
-      return NextResponse.json({ error: 'You can only request changes to level-2 orgs in your own region' }, { status: 403 });
+      return NextResponse.json({ error: 'You can only request changes to offices in your own region' }, { status: 403 });
     }
 
     const orgName = String(body.orgName || '').trim();
@@ -61,9 +61,9 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Editing/deactivating requires an orgDictId' }, { status: 400 });
       }
       const existing = await prisma.orgDict.findUnique({ where: { id: orgDictId } });
-      if (!existing) return NextResponse.json({ error: 'Level-2 org not found' }, { status: 404 });
+      if (!existing) return NextResponse.json({ error: 'Office not found' }, { status: 404 });
       if (existing.region !== region) {
-        return NextResponse.json({ error: 'You can only request changes to level-2 orgs in your own region' }, { status: 403 });
+        return NextResponse.json({ error: 'You can only request changes to offices in your own region' }, { status: 403 });
       }
 
       if (type === 'update') {
@@ -108,19 +108,19 @@ export async function POST(request: NextRequest) {
     const typeLabel = type === 'create' ? 'create' : type === 'update' ? 'edit' : 'deactivate';
     const targetName = type === 'create' ? orgName : (await prisma.orgDict.findUnique({ where: { id: orgDictId! } }))?.orgName || '';
     await notifyHQUsers(
-      `[${region}]-${user.displayName}-${typeLabel} level-2 org-[${targetName}]`,
-      `${region} | ${user.displayName} requested to ${typeLabel} level-2 org "${targetName}". Reason: ${reason}. Please handle it in the task center.`,
+      `[${region}]-${user.displayName}-${typeLabel} office-[${targetName}]`,
+      `${region} | ${user.displayName} requested to ${typeLabel} office "${targetName}". Reason: ${reason}. Please handle it in the task center.`,
       '/approvals',
     );
 
     return NextResponse.json({ success: true, data: req }, { status: 201 });
   } catch (error) {
-    console.error('Failed to create level-2 org change request:', error);
+    console.error('Failed to create office change request:', error);
     return NextResponse.json({ error: 'Couldn’t create request: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }
 
-// GET /api/org-dict-request - list level-2 org change requests
+// GET /api/org-dict-request - list office change requests
 export async function GET(request: NextRequest) {
   if (!USE_DB) {
     const session = await getSession();
@@ -153,7 +153,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(items);
   } catch (error) {
-    console.error('Failed to list level-2 org change requests:', error);
+    console.error('Failed to list office change requests:', error);
     return NextResponse.json({ error: 'Query failed: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }

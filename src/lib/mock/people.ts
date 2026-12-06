@@ -1,3 +1,5 @@
+import { findDemoOffice } from './offices';
+
 // Fictional people used by demo mode: owners, members, approval requesters and the signed-in user.
 // Avatars are generated locally as SVG data URIs, so the demo makes no external requests.
 
@@ -12,6 +14,8 @@ export interface MockPerson {
   mobilePhone: string;
   leaderName: string;
   isActive: boolean;
+  /** Has a sign-in account (all HQ and region staff; at most 3 local accounts per office). Everyone else is a directory-only employee. */
+  hasAccount: boolean;
   avatar: string;
 }
 
@@ -138,56 +142,312 @@ export function buildAvatar(seed: number): string {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
-type Row = [string, MockPerson['role'], string, string, string, boolean?];
+// Staff list: [name, office, title, flags]. Region comes from the office (see ./offices).
+// Flags: R = regional director, D = deputy regional director, L = office lead, X = no longer active.
+// The first 26 rows are the original demo accounts: keep their order so their IDs and faces stay the same.
+type Row = [name: string, office: string, title: string, flags?: string];
 
 const HQ_ADMIN = 'Jason Ward';
+const RD = 'Regional Director, Public Affairs';
 
-// [name, role, region, office, position, inactive]
 const ROWS: Row[] = [
-  [HQ_ADMIN, 'HQ', '', '', 'Director of Public Affairs'],
-  ['Priya Raman', 'REGION', 'California', '', 'Regional Director'],
-  ['James Carter', 'LOCAL', 'California', 'Los Angeles Office', 'Government Relations Manager'],
-  ['Emily Chen', 'LOCAL', 'California', 'San Francisco Office', 'Public Affairs Lead'],
-  ['Michael Rivera', 'LOCAL', 'California', 'San Diego Office', 'Community Relations Manager'],
-  ['Victor Lane', 'LOCAL', 'California', 'Los Angeles Office', 'Policy Analyst'],
-  ['Adam Fisher', 'LOCAL', 'California', 'San Francisco Office', 'Media Relations Specialist'],
-  ['Daniel Brooks', 'REGION', 'Texas', 'Houston Office', 'Regional Director'],
-  ['Chloe Sanders', 'LOCAL', 'Texas', 'Dallas Office', 'Public Affairs Specialist'],
-  ['Ryan Mitchell', 'REGION', 'New York', 'New York City Office', 'Regional Director'],
-  ['Nathan Price', 'LOCAL', 'Florida', 'Orlando Office', 'Government Relations Manager'],
-  ['Olivia Bennett', 'REGION', 'Illinois', 'Chicago Office', 'Regional Director'],
-  ['Tyler Morgan', 'LOCAL', 'Pennsylvania', 'Philadelphia Office', 'Public Affairs Lead'],
-  ['Hannah Reed', 'LOCAL', 'New Jersey', 'Newark Office', 'Community Relations Manager'],
-  ['Justin Bell', 'LOCAL', 'Washington', 'Seattle Office', 'Media Relations Specialist', true],
-  ['Grace Howard', 'LOCAL', 'New England', 'Hartford Office', 'Government Relations Manager'],
-  ['Alexandra Reyes', 'LOCAL', 'New England', 'Boston Office', 'Policy Analyst'],
-  ['Rachel Cooper', 'LOCAL', 'Mid-Atlantic', 'Baltimore Office', 'Public Affairs Lead'],
-  ['Sarah Thompson', 'REGION', 'Mid-Atlantic', 'Washington, DC Office', 'Regional Director'],
-  ['Eric Hughes', 'LOCAL', 'Southeast', 'Charlotte Office', 'Government Relations Manager'],
-  ['Megan Ross', 'LOCAL', 'Southeast', 'Charlotte Office', 'Public Affairs Specialist'],
-  ['Brian Foster', 'LOCAL', 'Great Lakes', 'Columbus Office', 'Community Relations Manager'],
-  ['Laura Simmons', 'LOCAL', 'Great Lakes', 'Detroit Office', 'Media Relations Specialist'],
-  ['Natalie Gray', 'LOCAL', 'Central Plains', 'Kansas City Office', 'Public Affairs Lead'],
-  ['Kevin Walsh', 'LOCAL', 'Mountain West', 'Denver Office', 'Government Relations Manager'],
-  ['Gregory Hayes', 'LOCAL', 'Oregon', 'Portland Office', 'Policy Analyst'],
+  [HQ_ADMIN, 'HQ', 'Director of Public Affairs'],
+  ['Priya Raman', 'Sacramento Office', RD, 'R'],
+  ['James Carter', 'Los Angeles Office', 'Public Affairs Manager', 'L'],
+  ['Emily Chen', 'San Francisco Office', 'Public Affairs Lead', 'L'],
+  ['Michael Rivera', 'San Diego Office', 'Community Relations Manager', 'L'],
+  ['Victor Lane', 'Los Angeles Office', 'Policy Analyst'],
+  ['Adam Fisher', 'San Francisco Office', 'Media Relations Specialist'],
+  ['Daniel Brooks', 'Houston Office', RD, 'R'],
+  ['Chloe Sanders', 'Dallas Office', 'Public Affairs Specialist'],
+  ['Ryan Mitchell', 'New York City Office', RD, 'R'],
+  ['Nathan Price', 'Orlando Office', 'External Affairs Manager', 'L'],
+  ['Olivia Bennett', 'Chicago Office', RD, 'R'],
+  ['Tyler Morgan', 'Philadelphia Office', 'Public Affairs Lead', 'L'],
+  ['Hannah Reed', 'Newark Office', 'Community Relations Manager', 'L'],
+  ['Justin Bell', 'Seattle Office', 'Media Relations Specialist', 'X'],
+  ['Grace Howard', 'Hartford Office', 'Office Lead, Public Affairs', 'L'],
+  ['Alexandra Reyes', 'Boston Office', 'Policy Analyst'],
+  ['Rachel Cooper', 'Baltimore Office', 'Public Affairs Lead', 'L'],
+  ['Sarah Thompson', 'Washington, DC Office', RD, 'R'],
+  ['Eric Hughes', 'Charlotte Office', 'Stakeholder Relations Manager', 'L'],
+  ['Megan Ross', 'Charlotte Office', 'Public Affairs Specialist'],
+  ['Brian Foster', 'Columbus Office', 'Community Relations Manager', 'L'],
+  ['Laura Simmons', 'Detroit Office', 'Media Relations Specialist'],
+  ['Natalie Gray', 'Kansas City Office', 'Public Affairs Lead', 'L'],
+  ['Kevin Walsh', 'Denver Office', 'Corporate Affairs Manager', 'L'],
+  ['Gregory Hayes', 'Portland Office', 'Policy Analyst'],
+
+  // HQ (San Jose)
+  ['Olivia Chen', 'HQ', 'Vice President, Corporate & Public Affairs'],
+  ['Marcus Hale', 'HQ', 'Senior Director, Trade & Policy'],
+  ['Grace Liu', 'HQ', 'Director, Investor Relations & Communications'],
+  ['Hector Villanueva', 'HQ', 'Director, Corporate Communications'],
+  ['Nicole Albright', 'HQ', 'Senior Manager, Regional Engagement'],
+  ['Samuel Okafor', 'HQ', 'Senior Policy Counsel'],
+  ['Rebecca Lindqvist', 'HQ', 'Manager, Export Controls & Trade Compliance'],
+  ['Benjamin Ortiz', 'HQ', 'Policy Analyst, Technology & AI'],
+  ['Ashley Nguyen', 'HQ', 'Senior Manager, Media Relations'],
+  ['Kyle Brennan', 'HQ', 'Manager, Executive Communications'],
+  ['Monica Feldman', 'HQ', 'Senior Manager, Investor Relations'],
+  ['Arjun Mehta', 'HQ', 'Program Manager, Public Affairs Operations'],
+  ['Tessa Whitaker', 'HQ', 'Analyst, Relationship Data & Insights'],
+  ['Lauren Kowalski', 'HQ', 'Executive Assistant to the VP'],
+
+  // California
+  ['Carlos Mendoza', 'Los Angeles Office', 'Deputy Regional Director', 'D'],
+  ['Sofia Martinez', 'Los Angeles Office', 'Community Relations Manager'],
+  ['Kimberly Tran', 'Los Angeles Office', 'Media Relations Specialist'],
+  ['DeShawn Harris', 'Los Angeles Office', 'Labor & Workforce Programs Manager'],
+  ['Angela Ruiz', 'Los Angeles Office', 'Public Affairs Coordinator'],
+  ['Raj Patel', 'San Francisco Office', 'Senior Manager, Regulatory Affairs'],
+  ['Hannah Goldberg', 'San Francisco Office', 'Coalitions Manager'],
+  ['Wesley Park', 'San Francisco Office', 'Public Affairs Associate'],
+  ['Gabriela Flores', 'San Diego Office', 'Binational Affairs Manager'],
+  ['Connor McAllister', 'San Diego Office', 'Public Affairs Specialist'],
+  ['Steven Okamoto', 'Sacramento Office', 'Senior Manager, Public Policy', 'L'],
+  ['Jessica Alvarez', 'Sacramento Office', 'Public Policy Analyst'],
+  ['Melissa Duarte', 'Sacramento Office', 'Public Affairs Coordinator'],
+  ['Brandon Pierce', 'Sacramento Office', 'Regulatory Affairs Manager, Energy'],
+
+  // Texas
+  ['Courtney Hollis', 'Houston Office', 'Public Affairs Manager', 'L'],
+  ['Luis Garza', 'Houston Office', 'Energy Policy Manager'],
+  ['Andrea Whitfield', 'Houston Office', 'Community Relations Specialist'],
+  ['Bryan Caldwell', 'Dallas Office', 'Public Affairs Manager', 'L'],
+  ['Tiffany Moore', 'Dallas Office', 'Media Relations Specialist'],
+  ['Deborah Klein', 'Dallas Office', 'Public Affairs Associate', 'X'],
+  ['Rebecca Sloan', 'Austin Office', 'Senior Manager, Public Policy', 'L'],
+  ['Javier Castillo', 'Austin Office', 'Public Policy Analyst'],
+  ['Hunter Bailey', 'Austin Office', 'Economic Development Manager'],
+  ['Veronica Salinas', 'San Antonio Office', 'Workforce Programs Manager', 'L'],
+  ['Trevor Gibbs', 'San Antonio Office', 'Public Affairs Coordinator'],
+
+  // New York
+  ['Samantha Weiss', 'New York City Office', 'Senior Manager, Media Relations', 'L'],
+  ['David Rosen', 'New York City Office', 'Investor Relations Manager'],
+  ['Keisha Robinson', 'New York City Office', 'Community Relations Manager'],
+  ['Liam Fitzgerald', 'New York City Office', 'Public Affairs Associate'],
+  ['Christopher Lamb', 'Albany Office', 'Public Policy Manager', 'L'],
+  ['Erin Sullivan', 'Albany Office', 'Public Policy Analyst'],
+  ['Matthew Zielinski', 'Buffalo Office', 'Public Affairs Manager', 'L'],
+  ['Ashley Dombrowski', 'Buffalo Office', 'Community Relations Specialist'],
+  ['Paul Fiorentino', 'Rochester Office', 'Public Affairs Manager', 'L'],
+  ['Kara Lindstrom', 'Rochester Office', 'Workforce Programs Specialist'],
+
+  // Florida
+  ['Maria Lopez', 'Miami Office', RD, 'R'],
+  ['Alejandro Vargas', 'Miami Office', 'External Affairs Manager', 'L'],
+  ['Camila Rojas', 'Miami Office', 'Spanish-Language Media Manager'],
+  ['Jonathan Pierre', 'Miami Office', 'Trade & Logistics Policy Analyst'],
+  ['Brittany Coleman', 'Orlando Office', 'Community Relations Specialist'],
+  ['Derek Lawson', 'Orlando Office', 'Policy Analyst'],
+  ['Stephanie Marsh', 'Tampa Office', 'Public Affairs Manager', 'L'],
+  ['Jamal Wright', 'Tampa Office', 'Media Relations Specialist'],
+  ['William Hargrove', 'Tallahassee Office', 'Senior Manager, Public Policy', 'L'],
+  ['Caroline Ashby', 'Tallahassee Office', 'Public Policy Analyst'],
+
+  // Illinois
+  ['Kevin Doyle', 'Chicago Office', 'Office Lead, Public Affairs', 'L'],
+  ['Aisha Johnson', 'Chicago Office', 'Community Relations Manager'],
+  ['Peter Novak', 'Chicago Office', 'Media Relations Specialist'],
+  ['Mei Lin', 'Chicago Office', 'Investor Relations Specialist'],
+  ['Jeffrey Hammond', 'Springfield Office', 'Public Policy Manager', 'L'],
+  ['Molly Reinhardt', 'Springfield Office', 'Public Policy Analyst'],
+  ['Sandeep Rao', 'Naperville Office', 'Research Partnerships Manager', 'L'],
+  ['Amanda Kessler', 'Naperville Office', 'Public Affairs Coordinator'],
+
+  // Pennsylvania
+  ['Thomas Kearney', 'Philadelphia Office', RD, 'R'],
+  ['Danielle Ferraro', 'Philadelphia Office', 'Media Relations Specialist'],
+  ['Terrence Hall', 'Philadelphia Office', 'Community Relations Manager'],
+  ['Sean McCarthy', 'Pittsburgh Office', 'Public Affairs Manager', 'L'],
+  ['Emily Rossi', 'Pittsburgh Office', 'University Partnerships Manager'],
+  ['Joseph Kraus', 'Pittsburgh Office', 'Energy Policy Analyst'],
+  ['Gary Lutz', 'Pittsburgh Office', 'Senior Policy Advisor', 'X'],
+  ['Katherine Yoder', 'Harrisburg Office', 'Public Policy Manager', 'L'],
+  ['Ryan Stauffer', 'Harrisburg Office', 'Public Policy Analyst'],
+
+  // New Jersey
+  ['Anthony Russo', 'Newark Office', RD, 'R'],
+  ['Luis Santiago', 'Newark Office', 'Port & Logistics Policy Manager'],
+  ['Tanisha Brown', 'Newark Office', 'Community Relations Specialist'],
+  ['Vikram Shah', 'Jersey City Office', 'Public Affairs Manager', 'L'],
+  ['Lauren Conti', 'Jersey City Office', 'Business Engagement Specialist'],
+  ['Michael DeAngelis', 'Trenton Office', 'Public Policy Manager', 'L'],
+  ['Jillian Murphy', 'Trenton Office', 'Regulatory Analyst'],
+  ['Elizabeth Hartman', 'Princeton Office', 'Research Partnerships Manager', 'L'],
+
+  // Washington
+  ['Jennifer Takahashi', 'Seattle Office', RD, 'R'],
+  ['Andrew Kim', 'Seattle Office', 'Stakeholder Relations Manager', 'L'],
+  ['Rachel Svensson', 'Seattle Office', 'Media Relations Manager'],
+  ['Daniel Yoon', 'Seattle Office', 'Policy Analyst'],
+  ['Cody Jensen', 'Spokane Office', 'Public Affairs Manager', 'L'],
+  ['Heather Olsen', 'Spokane Office', 'Energy & Utilities Specialist'],
+  ['Allison Larsen', 'Olympia Office', 'Public Policy Manager', 'L'],
+  ['Tyler Nakamura', 'Olympia Office', 'Public Policy Analyst'],
+  ['Priyanka Desai', 'Bellevue Office', 'Business Engagement Manager', 'L'],
+  ['Jordan Ellis', 'Bellevue Office', 'Workforce Programs Specialist'],
+
+  // New England
+  ['Patrick Donnelly', 'Boston Office', RD, 'R'],
+  ['Meredith Cabot', 'Boston Office', 'Corporate Affairs Manager', 'L'],
+  ['Omar Haddad', 'Boston Office', 'University Partnerships Manager'],
+  ['Claire Robichaud', 'Boston Office', 'Media Relations Specialist'],
+  ['Nicholas Petrillo', 'Hartford Office', 'Policy Analyst'],
+  ['Sophia Medeiros', 'Providence Office', 'Public Affairs Manager', 'L'],
+  ['Ethan Carvalho', 'Providence Office', 'Energy Policy Specialist'],
+  ['Brian Gagnon', 'Manchester Office', 'Public Affairs Manager', 'L'],
+
+  // Mid-Atlantic
+  ['Charles Pemberton', 'Washington, DC Office', 'Senior Manager, Federal Policy', 'L'],
+  ['Danielle Okoro', 'Washington, DC Office', 'Policy Partnerships Manager'],
+  ['Michael Chang', 'Washington, DC Office', 'Policy Analyst, Trade'],
+  ['Lindsey Abrams', 'Washington, DC Office', 'Coalitions & Associations Manager'],
+  ['Darnell Jenkins', 'Baltimore Office', 'Community Relations Manager'],
+  ['Catherine Byrd', 'Richmond Office', 'Public Policy Manager', 'L'],
+  ['Garrett Lyons', 'Richmond Office', 'Data Center Policy Manager'],
+  ['Monique Ellison', 'Annapolis Office', 'Public Policy Manager', 'L'],
+
+  // Southeast
+  ['Denise Washington', 'Atlanta Office', RD, 'R'],
+  ['Terrell Jackson', 'Atlanta Office', 'Public Affairs Manager', 'L'],
+  ['Savannah Pruitt', 'Atlanta Office', 'Public Affairs Specialist'],
+  ['Ravi Iyer', 'Atlanta Office', 'University Partnerships Manager'],
+  ['Holly Pennington', 'Raleigh Office', 'Public Policy Manager', 'L'],
+  ['Corey Battle', 'Raleigh Office', 'Public Policy Analyst'],
+  ['Wade Cunningham', 'Nashville Office', 'Public Affairs Manager', 'L'],
+  ['Ellie Hensley', 'Nashville Office', 'Energy & Utilities Specialist'],
+
+  // Great Lakes
+  ['Mark Kowalczyk', 'Columbus Office', RD, 'R'],
+  ['Jasmine Holloway', 'Columbus Office', 'Public Policy Manager'],
+  ['Drew Hoffman', 'Columbus Office', 'Data Center Community Manager'],
+  ['Kevin O’Neil', 'Detroit Office', 'External Affairs Manager', 'L'],
+  ['Rashida Mahmoud', 'Detroit Office', 'Labor Relations Manager'],
+  ['Kristin Johansson', 'Minneapolis Office', 'Public Affairs Manager', 'L'],
+  ['Abdirahman Hassan', 'Minneapolis Office', 'Community Relations Specialist'],
+  ['Scott Brandt', 'Indianapolis Office', 'Public Policy Manager', 'L'],
+  ['Kelsey Turner', 'Indianapolis Office', 'Policy Analyst'],
+  ['Jacob Wozniak', 'Milwaukee Office', 'Public Affairs Manager', 'L'],
+
+  // Central Plains
+  ['Brent Halvorsen', 'Kansas City Office', RD, 'R'],
+  ['Darius Freeman', 'Kansas City Office', 'Community Relations Manager'],
+  ['Hailey Dawson', 'Kansas City Office', 'Public Affairs Coordinator'],
+  ['Matthew Schaefer', 'St. Louis Office', 'Office Lead, Public Affairs', 'L'],
+  ['Imani Woods', 'St. Louis Office', 'Policy Analyst'],
+  ['Travis Lindquist', 'Omaha Office', 'Public Affairs Manager', 'L'],
+  ['Jenna Bauer', 'Omaha Office', 'Energy & Utilities Specialist'],
+  ['Cole Bradshaw', 'Oklahoma City Office', 'Public Affairs Manager', 'L'],
+  ['Antoine Broussard', 'New Orleans Office', 'Public Affairs Manager', 'L'],
+  ['Claire Thibodeaux', 'New Orleans Office', 'Port & Energy Policy Analyst'],
+
+  // Mountain West
+  ['Lisa Montoya', 'Denver Office', RD, 'R'],
+  ['Molly Schroeder', 'Denver Office', 'Water Policy Manager'],
+  ['Isaac Trujillo', 'Denver Office', 'Policy Analyst'],
+  ['Gabriel Ochoa', 'Phoenix Office', 'Stakeholder Relations Manager', 'L'],
+  ['Dana Whitmore', 'Phoenix Office', 'Community Relations Specialist'],
+  ['Spencer Christensen', 'Salt Lake City Office', 'Public Affairs Manager', 'L'],
+  ['McKenzie Jorgensen', 'Salt Lake City Office', 'Workforce Programs Specialist'],
+  ['Tony Castellanos', 'Las Vegas Office', 'Public Affairs Manager', 'L'],
+
+  // Oregon
+  ['Erik Lindgren', 'Portland Office', RD, 'R'],
+  ['Amy Nakashima', 'Portland Office', 'Corporate Affairs Manager', 'L'],
+  ['Ben Hartley', 'Portland Office', 'Media Relations Specialist'],
+  ['Julia Stenberg', 'Salem Office', 'Public Policy Manager', 'L'],
+  ['Mason Kline', 'Salem Office', 'Public Policy Analyst'],
+  ['Nora Whitcomb', 'Eugene Office', 'University & Community Partnerships Manager', 'L'],
 ];
+
+// HQ reporting lines; the CEO (Robert Hayes) sits above the roster.
+const HQ_MANAGER: Record<string, string> = {
+  'Olivia Chen': 'Robert Hayes',
+  [HQ_ADMIN]: 'Olivia Chen',
+  'Marcus Hale': 'Olivia Chen',
+  'Grace Liu': 'Olivia Chen',
+  'Hector Villanueva': 'Olivia Chen',
+  'Lauren Kowalski': 'Olivia Chen',
+  'Nicole Albright': HQ_ADMIN,
+  'Arjun Mehta': HQ_ADMIN,
+  'Tessa Whitaker': HQ_ADMIN,
+  'Samuel Okafor': 'Marcus Hale',
+  'Rebecca Lindqvist': 'Marcus Hale',
+  'Benjamin Ortiz': 'Marcus Hale',
+  'Ashley Nguyen': 'Hector Villanueva',
+  'Kyle Brennan': 'Hector Villanueva',
+  'Monica Feldman': 'Grace Liu',
+};
 
 // These two traded roles but keep their original faces.
 const AVATAR_SEED: Record<string, number> = { 'Jason Ward': 16, 'Alexandra Reyes': 0 };
 
-export const MOCK_PEOPLE: MockPerson[] = ROWS.map(([name, role, region, office, position, inactive], i) => ({
-  id: `EMP${String(i).padStart(6, '0')}`,
-  displayName: name,
-  role,
-  region,
-  localOffice: office,
-  positionName: position,
-  email: `${name.toLowerCase().replace(' ', '.')}@interorbit.example`,
-  mobilePhone: `(555) 010-${String(100 + i).padStart(4, '0')}`,
-  leaderName: role === 'HQ' ? '' : HQ_ADMIN,
-  isActive: !inactive,
-  avatar: buildAvatar(AVATAR_SEED[name] ?? i),
-}));
+const regionOf = (office: string) => findDemoOffice(office)?.region ?? '';
+const directorOf = (region: string) => ROWS.find(([, office, , flags = '']) => flags.includes('R') && regionOf(office) === region)?.[0] ?? HQ_ADMIN;
+const leadOf = (office: string) => ROWS.find(([, o, , flags = '']) => o === office && flags.includes('L'))?.[0];
+
+function leaderFor([name, office, , flags = '']: Row): string {
+  if (office === 'HQ') return HQ_MANAGER[name] ?? HQ_ADMIN;
+  if (flags.includes('R')) return HQ_ADMIN;
+  const director = directorOf(regionOf(office));
+  if (flags.includes('D') || flags.includes('L')) return director;
+  return leadOf(office) ?? director;
+}
+
+// Desk numbers: the office's area code plus 555-01xx (0100 is the office main line).
+const nextExtension: Record<string, number> = {};
+function deskPhone(office: string) {
+  const area = findDemoOffice(office)?.areaCode ?? '408';
+  nextExtension[area] = (nextExtension[area] ?? 10) + 1;
+  return `(${area}) 555-01${String(nextExtension[area]).padStart(2, '0')}`;
+}
+
+const emailOf = (name: string) => `${name.toLowerCase().replace(/[’'.]/g, '').replace(/\s+/g, '.')}@interorbit.example`;
+
+// Local accounts per office: the lead first, then staff in list order, up to the product limit of 3.
+const MAX_LOCAL_ACCOUNTS_PER_OFFICE = 3;
+const accountHolders = new Set<string>();
+for (const office of new Set(ROWS.map(([, o]) => o))) {
+  const locals = ROWS.filter(([, o, , flags = '']) => o === office && o !== 'HQ' && !/[RD]/.test(flags));
+  const ordered = [...locals.filter(([, , , f = '']) => f.includes('L')), ...locals.filter(([, , , f = '']) => !f.includes('L'))];
+  // Suspended accounts stay listed but don't use one of the office's slots
+  ordered.filter(([, , , f = '']) => f.includes('X')).forEach(([name]) => accountHolders.add(name));
+  ordered.filter(([, , , f = '']) => !f.includes('X')).slice(0, MAX_LOCAL_ACCOUNTS_PER_OFFICE).forEach(([name]) => accountHolders.add(name));
+}
+
+export const MOCK_PEOPLE: MockPerson[] = ROWS.map((row, i) => {
+  const [name, office, position, flags = ''] = row;
+  const isHq = office === 'HQ';
+  return {
+    id: `EMP${String(i).padStart(6, '0')}`,
+    displayName: name,
+    role: isHq ? 'HQ' : flags.includes('R') || flags.includes('D') ? 'REGION' : 'LOCAL',
+    region: isHq ? '' : regionOf(office),
+    localOffice: isHq ? '' : office,
+    positionName: position,
+    email: emailOf(name),
+    mobilePhone: deskPhone(office),
+    leaderName: leaderFor(row),
+    isActive: !flags.includes('X'),
+    hasAccount: isHq || /[RD]/.test(flags) || accountHolders.has(name),
+    avatar: buildAvatar(AVATAR_SEED[name] ?? i),
+  };
+});
+
+/** Lead of an office, or the regional director when the office has none. */
+export function officeLeadOf(office: string): MockPerson | undefined {
+  const name = leadOf(office) ?? directorOf(regionOf(office));
+  return MOCK_PEOPLE.find((p) => p.displayName === name);
+}
+
+/** The regional director of a region. */
+export function regionDirectorOf(region: string): MockPerson | undefined {
+  const name = directorOf(region);
+  return MOCK_PEOPLE.find((p) => p.displayName === name);
+}
 
 export const MOCK_HQ_ADMIN = MOCK_PEOPLE[0];
 export const MOCK_REGION_ADMIN = MOCK_PEOPLE[1];

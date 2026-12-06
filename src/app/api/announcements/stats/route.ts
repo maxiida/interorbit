@@ -6,7 +6,6 @@ import { effectiveRole, mockRegion } from '@/lib/announcements/role';
 import { ANNOUNCEMENTS_ENABLED } from '@/lib/featureFlags';
 import { buildStats } from '@/lib/announcements/receipts';
 import { buildTaskCenterMockAnnouncements } from '@/lib/mock/taskCenter';
-import { MOCK_SIM_REGION } from '@/lib/mockRole';
 
 /** HQ only: read counts per announcement, read rate per region, replies waiting. */
 export async function GET(request: NextRequest) {
@@ -18,7 +17,7 @@ export async function GET(request: NextRequest) {
     const db = USE_DB && !session.isMock;
     let targets: { id: number; regions: string[] }[];
     if (!db) {
-      targets = buildTaskCenterMockAnnouncements(MOCK_SIM_REGION).map((item) => ({ id: item.id, regions: [] }));
+      targets = buildTaskCenterMockAnnouncements('').map((item) => ({ id: item.id, regions: [] }));
     } else {
       // @ts-ignore
       const rows = await prisma.announcement.findMany({ where: { isActive: true, status: 'published' }, select: { id: true, targetRegion: true }, orderBy: { createdAt: 'desc' }, take: 100 });

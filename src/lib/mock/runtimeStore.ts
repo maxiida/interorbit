@@ -4,7 +4,8 @@ import { legacyType } from '@/lib/relationshipModel';
 import { relationshipFields, type Connection } from '@/lib/relationshipView';
 import { MOCK_RECORDS, mockTagNamesFromIds, normalizeMockTagNames, type MockPrmRecord } from '@/lib/mock/records';
 import { buildTaskCenterMockApprovals } from '@/lib/mock/taskCenter';
-import { MOCK_HQ_ADMIN, MOCK_REGION_ADMIN } from '@/lib/mock/people';
+import { extractNewValues } from '@/lib/auditChanges';
+import { MOCK_HQ_ADMIN, MOCK_PEOPLE, MOCK_REGION_ADMIN } from '@/lib/mock/people';
 import { MOCK_SIM_USER, MOCK_SIM_REGION, type MockRole } from '@/lib/mockRole';
 
 type MockInteractionLog = {
@@ -33,12 +34,14 @@ type Store = {
   interactions: MockInteractionLog[];
   updateRequests: MockUpdateRequest[];
   deleteRequests: MockDeleteRequest[];
+  transferRequests: any[];
+  approvalsSeeded?: boolean;
   nextRecordId: number;
   nextInteractionId: number;
   nextRequestId: number;
 };
 
-const globalStore = globalThis as typeof globalThis & { __interorbitMockStoreV5?: Store };
+const globalStore = globalThis as typeof globalThis & { __interorbitMockStoreV7?: Store };
 
 function cloneRecord(record: MockPrmRecord): MockPrmRecord {
   return { ...record, tags: normalizeMockTagNames(record.tags) };
@@ -46,7 +49,14 @@ function cloneRecord(record: MockPrmRecord): MockPrmRecord {
 
 // Each relationship gets a short history: the latest logged interaction plus two to four earlier ones,
 // so the activity timeline in the detail popup has something to show.
-const HISTORY_COLLEAGUES = ['Emily Chen', 'Michael Rivera', 'Daniel Brooks', 'Sofia Martinez', 'Priya Raman', 'Jason Ward'];
+// Colleagues who log or join an interaction come from the record's own office, then its region.
+function colleaguesFor(record: MockPrmRecord): string[] {
+  const active = MOCK_PEOPLE.filter((p) => p.isActive);
+  const office = active.filter((p) => record.localOffice && p.localOffice === record.localOffice);
+  const region = active.filter((p) => record.region === 'HQ' ? p.role === 'HQ' : p.region === record.region);
+  const names = Array.from(new Set([...office, ...region].map((p) => p.displayName)));
+  return names.length ? names : [MOCK_HQ_ADMIN.displayName];
+}
 const HISTORY_TEMPLATES: Record<string, string[]> = {
   Visit: [
     'Quarterly visit with {first} to review policy priorities',
@@ -79,6 +89,8 @@ function buildInteractionHistory(records: MockPrmRecord[]): MockInteractionLog[]
   records.forEach((record) => {
     if (!record.latestInteractionDate || !record.latestInteractionRecord) return;
     const owner = record.filler || MOCK_SIM_USER;
+    const pool = colleaguesFor(record).filter((name) => name !== owner);
+    const colleagues = pool.length ? pool : [MOCK_HQ_ADMIN.displayName];
     logs.push({
       id: nextId++,
       recordId: record.id,
@@ -87,7 +99,7 @@ function buildInteractionHistory(records: MockPrmRecord[]): MockInteractionLog[]
       content: record.latestInteractionRecord,
       feedback: record.latestInteractionFeedback || HISTORY_FEEDBACK[record.id % HISTORY_FEEDBACK.length],
       createdBy: owner,
-      joined: record.id % 4 === 0 ? HISTORY_COLLEAGUES[record.id % HISTORY_COLLEAGUES.length] : undefined,
+      joined: record.id % 4 === 0 ? colleagues[record.id % colleagues.length] : undefined,
       createdAt: record.updatedAt || new Date().toISOString(),
       isDeleted: false,
     });
@@ -107,8 +119,8 @@ function buildInteractionHistory(records: MockPrmRecord[]): MockInteractionLog[]
         type,
         content: templates[(record.id + i) % templates.length].replace('{first}', first).replace('{org}', record.orgName || 'their office'),
         feedback: HISTORY_FEEDBACK[(record.id + i * 2) % HISTORY_FEEDBACK.length],
-        createdBy: i % 2 === 0 ? owner : HISTORY_COLLEAGUES[(record.id + i) % HISTORY_COLLEAGUES.length],
-        joined: (record.id + i) % 3 === 0 ? HISTORY_COLLEAGUES[(record.id + i + 2) % HISTORY_COLLEAGUES.length] : undefined,
+        createdBy: i % 2 === 0 ? owner : colleagues[(record.id + i) % colleagues.length],
+        joined: (record.id + i) % 3 === 0 ? colleagues[(record.id + i + 2) % colleagues.length] : undefined,
         createdAt: new Date(when).toISOString(),
         isDeleted: false,
       });
@@ -118,7 +130,7 @@ function buildInteractionHistory(records: MockPrmRecord[]): MockInteractionLog[]
 }
 
 function getStore(): Store {
-  if (!globalStore.__interorbitMockStoreV5) {
+  if (!globalStore.__interorbitMockStoreV7) {
     // Keep most records current relative to today so the demo never looks stale.
     const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
     const quarterStart = new Date(new Date().getFullYear(), Math.floor(new Date().getMonth() / 3) * 3, 1);
@@ -135,17 +147,34 @@ function getStore(): Store {
     }).map((record, index): MockPrmRecord => enrichLegacyMockRecord(record as MockPrmRecord, index, legacyType(record)))
       // Helix Dynamics records already carry dates relative to today.
       .concat(HELIX_RECORDS.map(cloneRecord));
-    globalStore.__interorbitMockStoreV5 = {
+    globalStore.__interorbitMockStoreV7 = {
       records,
       interactions: buildInteractionHistory(records),
       updateRequests: [],
       deleteRequests: [],
+      transferRequests: [],
       nextRecordId: Math.max(...records.map(record => record.id), 1000) + 1,
       nextInteractionId: 60000,
       nextRequestId: 70000,
     };
   }
-  return globalStore.__interorbitMockStoreV5;
+  const store = globalStore.__interorbitMockStoreV7;
+  if (!store.approvalsSeeded) {
+    store.approvalsSeeded = true;
+    seedApprovals(store);
+  }
+  return store;
+}
+
+// Seeded requests live in the store with the ones made this session, so approving one edits the record.
+// Requests already decided (and admins' direct edits) are applied, so records match what the Approvals page says happened.
+function seedApprovals(store: Store) {
+  const base = buildTaskCenterMockApprovals('');
+  store.updateRequests.push(...base.updateRequests.map((r) => ({ ...r, changes: { ...r.changes } })));
+  store.deleteRequests.push(...base.deleteRequests.map((r) => ({ ...r })));
+  store.transferRequests = base.transferRequests.map((r) => ({ ...r }));
+  base.updateRequests.filter((r) => r.status === 'approved').forEach((r) => updateMockRecord(r.recordId, extractNewValues(r.changes)));
+  base.deleteRequests.filter((r) => r.status === 'approved').forEach((r) => deleteMockRecord(r.recordId));
 }
 
 export function listMockRecords() {
@@ -390,14 +419,15 @@ export function createMockDeleteRequest(recordId: number, reason = '') {
   return req;
 }
 
+/** Demo approvals: the seeded requests live in the store with the ones made this session, so approving one edits the record. */
 export function listMockApprovals(regionName: string) {
-  const base = buildTaskCenterMockApprovals(regionName);
   const store = getStore();
   const inRegion = (item: { region: string }) => !regionName || item.region === regionName;
+  const newestFirst = (a: { createdAt: string }, b: { createdAt: string }) => b.createdAt.localeCompare(a.createdAt);
   return {
-    updateRequests: [...store.updateRequests.filter(inRegion), ...base.updateRequests],
-    deleteRequests: [...store.deleteRequests.filter(inRegion), ...base.deleteRequests],
-    transferRequests: base.transferRequests,
+    updateRequests: store.updateRequests.filter(inRegion).sort(newestFirst),
+    deleteRequests: store.deleteRequests.filter(inRegion).sort(newestFirst),
+    transferRequests: store.transferRequests.filter(inRegion).sort(newestFirst),
   };
 }
 

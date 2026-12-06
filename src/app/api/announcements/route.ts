@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
     if (request.nextUrl.searchParams.get('status') === 'draft') {
       return NextResponse.json(mockRole === 'HQ' ? unpublished.filter((item) => item.status === 'draft') : []);
     }
-    const announcements: any[] = buildTaskCenterMockAnnouncements(MOCK_SIM_REGION);
+    const announcements: any[] = buildTaskCenterMockAnnouncements(mockRole === 'HQ' ? '' : MOCK_SIM_REGION);
     // Only HQ sees what is still scheduled
     if (mockRole === 'HQ') announcements.push(...unpublished.filter((item) => item.status === 'scheduled'));
     return NextResponse.json(summaryOnly ? announcements.map((item) => ({ id: item.id })) : announcements);

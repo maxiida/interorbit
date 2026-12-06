@@ -48,7 +48,9 @@ export default function WorkCalendar({ events }: { events: MADashboardCalendarEv
   return (
     <section className="dashboard-panel panel-section an3-cal-panel">
       <div className="an3-cal__head">
-        <div><h2>Work calendar</h2><p>To-dos, reminders and deadlines for you and your office</p></div>
+        <div><h2>Work calendar</h2><p>To-dos, reminders and deadlines for you and your office</p>
+          <span className="an3-cal__sync"><i aria-hidden="true" />Synced with your Google Calendar · events you add there appear here</span>
+        </div>
         <div className="an3-cal__nav">
           <button type="button" className="an3-bell an3-sm" aria-label="Previous month" onClick={() => move(-1)}><CaretLeft size={14} /></button>
           <b>{monthLabel}</b>

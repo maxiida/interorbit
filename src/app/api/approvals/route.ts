@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
     // HQ sees all, REGION sees the sim region
     const regionName = mockRole === 'REGION' ? MOCK_SIM_REGION : '';
     const approvals = {
-      ...listMockApprovals(regionName || MOCK_SIM_REGION),
+      ...listMockApprovals(regionName),
       orgDictRequests: buildMockOrgDictRequests().filter((item) => !regionName || item.region === regionName),
     };
     return NextResponse.json(approvals);

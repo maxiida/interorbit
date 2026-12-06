@@ -298,7 +298,7 @@ export default function AnnouncementsCenter() {
                   <button key={key} type="button" role="tab" aria-selected={tab === key} className={`dashboard-tab ${tab === key ? 'dashboard-tab--active' : ''}`} onClick={() => goTab(key)}>
                     <Icon className="h-4 w-4" />
                     <span>{label}</span>
-                    {key === 'replies' && waiting.length > 0 && <span className="an3-count">{waiting.length}</span>}
+                    {key === 'replies' && waiting.length > 0 && <span className="an3-tab-dot" role="status" aria-label={`${waiting.length} waiting`} />}
                   </button>
                 ))}
               </div>

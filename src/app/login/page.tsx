@@ -237,7 +237,7 @@ export default function LoginPage() {
                         {demoUser.displayName}
                         <span className={`login-account__tag login-account__tag--${demoUser.role.toLowerCase()}`}>{ROLE_TAG[demoUser.role]}</span>
                       </span>
-                      <span className="login-account__sub">{demoUser.scope ? `${demoUser.title} · ${demoUser.scope}` : demoUser.title}</span>
+                      <span className="login-account__sub">{demoUser.title}</span>
                     </span>
                     </span>
                     </span>

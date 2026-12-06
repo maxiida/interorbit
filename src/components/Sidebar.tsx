@@ -480,19 +480,19 @@ export default function Sidebar({ collapsed, onCollapse, onExpand }: SidebarProp
               onFocus={(event) => showTooltip(event, item.label)}
               onBlur={hideTooltip}
             >
-              <span className="sidebar-link-icon sidebar-dock-visual" aria-hidden="true">
-                <Icon className="h-4 w-4" />
+              <span className="sidebar-link-icon sidebar-dock-visual">
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                {showDashboardBadge && (
+                  <span className="sidebar-link-badge" role="status" aria-label="Unread announcements" />
+                )}
+                {item.href === '/approvals' && pendingApprovalCount > 0 && (
+                  <span className="sidebar-link-badge" role="status" aria-label={`${pendingApprovalCount} waiting for review`} />
+                )}
+                {showMemberAnomalyBadge && (
+                  <span className="sidebar-link-badge" role="status" aria-label="Members with unassigned regions" />
+                )}
               </span>
               <span className="sidebar-link-label">{item.label}</span>
-              {showDashboardBadge && (
-                <span className="sidebar-link-badge" aria-label="Unread announcements" />
-              )}
-              {item.href === '/approvals' && pendingApprovalCount > 0 && (
-                <span className="sidebar-link-count" aria-label={`${pendingApprovalCount} waiting for review`}>{pendingApprovalCount}</span>
-              )}
-              {showMemberAnomalyBadge && (
-                <span className="sidebar-link-badge sidebar-link-badge--dot" aria-label="Members with unassigned regions" />
-              )}
             </Link>
           );
         })}

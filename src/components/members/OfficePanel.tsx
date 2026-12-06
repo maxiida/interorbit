@@ -1,43 +1,54 @@
 'use client';
 
-import { ArrowUpRight, CaretLeft, CaretRight, Clock, Copy, MapPin, X } from '@phosphor-icons/react';
+import { ArrowUpRight, CaretLeft, CaretRight, Clock, Copy, MapPin, Phone, X } from '@phosphor-icons/react';
 import { useState, type ReactNode } from 'react';
-import { CA_PATH, CA_PINS, CA_VIEWBOX, SF_MAP } from '@/lib/mapShapes';
 import { rosterMembers, type DirectoryMember } from '@/lib/mock/roster';
+import { DEMO_OFFICES, findDemoOffice, findDemoRegion, HQ_OFFICE, officeAddressLines, officeMainLine, officesOfRegion, timeZoneAbbr } from '@/lib/mock/offices';
+import { officeLeadOf } from '@/lib/mock/people';
+import OfficeMap from './OfficeMap';
 import { RELATIONSHIP_STRENGTHS, STRENGTH_COLORS } from '@/lib/relationshipModel';
 
 // Office and Region details shown as the right column of the profile popup.
-// The address, counts and admins are placeholder copy until offices carry these fields.
+// Addresses, phones, time zones and remits come from the demo office directory (src/lib/mock/offices.ts).
 
 interface OfficeInfo {
-  name: string; city: string; addr: string; tz: string; members: number; rel: number; key: number; cov: number;
-  admins: string[]; fns: string[]; about: string;
+  name: string; city: string; addr: string; addrLines: [string, string]; phone: string; timeZone: string; tz: string; opened: number | null;
+  cov: number; fns: string[]; about: string;
 }
-
-const KNOWN: Record<string, Omit<OfficeInfo, 'name'>> = {
-  'San Francisco': { city: 'San Francisco, CA', addr: '100 Market Street, San Francisco, CA', tz: 'PT', members: 24, rel: 312, key: 41, cov: 78, admins: ['Jason Ward', 'Olivia Chen'], fns: ['Federal affairs', 'State legislature', 'Media relations', 'Strategic partnerships', 'Policy research'], about: 'Headquarters. Sets the relationship strategy for every region and owns national-level contacts.' },
-  'Los Angeles': { city: 'Los Angeles, CA', addr: '633 West 5th Street, Los Angeles, CA', tz: 'PT', members: 11, rel: 146, key: 17, cov: 64, admins: ['Daniel Brooks'], fns: ['Local government', 'Community relations', 'Entertainment & media'], about: 'Covers Southern California counties and city councils.' },
-  Sacramento: { city: 'Sacramento, CA', addr: '1215 K Street, Sacramento, CA', tz: 'PT', members: 6, rel: 98, key: 22, cov: 85, admins: ['Maria Lopez'], fns: ['State legislature', 'Regulatory agencies'], about: 'Sits next to the State Capitol; works the legislature and state agencies.' },
-  'San Diego': { city: 'San Diego, CA', addr: '401 B Street, San Diego, CA', tz: 'PT', members: 7, rel: 74, key: 9, cov: 58, admins: ['Michael Rivera'], fns: ['Border affairs', 'Local government'], about: 'Covers San Diego County and cross-border issues.' },
-};
 
 const hash = (value: string) => Array.from(value).reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
 
 function cityOf(officeName: string) {
-  // HQ sits in the San Francisco office
-  if (/^HQ$/i.test(officeName.trim())) return 'San Francisco';
+  if (/^HQ$/i.test(officeName.trim())) return HQ_OFFICE.city;
   return officeName.replace(/^HQ\s*·\s*/, '').replace(/\s+Office$/i, '').trim();
 }
 
 export function officeInfo(officeName: string): OfficeInfo {
+  const office = findDemoOffice(officeName);
+  // Coverage is a demo figure: stable per office, between 48% and 92%
+  const cov = 48 + (hash(officeName) % 45);
+  if (office) {
+    const addrLines = officeAddressLines(office);
+    return {
+      name: officeName, city: `${office.city === 'Washington, DC' ? 'Washington' : office.city}, ${office.state}`, addr: addrLines.join(', '), addrLines,
+      phone: officeMainLine(office), timeZone: office.timeZone, tz: timeZoneAbbr(office.timeZone), opened: office.opened,
+      cov: office.name === 'HQ' ? 81 : cov, fns: office.focus, about: office.about,
+    };
+  }
   const city = cityOf(officeName);
-  const known = KNOWN[city];
-  if (known) return { name: officeName, ...known };
-  const h = hash(city);
   return {
-    name: officeName, city, addr: `${100 + (h % 800)} Main Street, ${city}`, tz: 'local', members: 4 + (h % 12), rel: 40 + (h % 120), key: 6 + (h % 20), cov: 45 + (h % 40),
-    admins: ['Office admin'], fns: ['Local government', 'Community relations'], about: `Works the relationships of the ${city} area.`,
+    name: officeName, city, addr: city, addrLines: [city, ''], phone: '', timeZone: '', tz: '', opened: null, cov,
+    fns: ['Local government', 'Community relations'], about: `Works the relationships of the ${city} area.`,
   };
+}
+
+function localTime(timeZone: string) {
+  if (!timeZone) return '';
+  try {
+    return new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date());
+  } catch {
+    return '';
+  }
 }
 
 const initials = (name: string) => name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
@@ -48,61 +59,6 @@ function Avatar({ name, size = 30, src }: { name: string; size?: number; src?: s
   if (src) return <img className="op-av" src={src} alt="" style={{ width: size, height: size, objectFit: 'cover' }} />;
   return <span className="op-av" style={{ width: size, height: size, background: `hsl(${hue} 45% 38%)`, fontSize: size * 0.38 }}>{initials(name)}</span>;
 }
-
-function CaMap({ pins, active }: { pins: string[]; active?: string }) {
-  return (
-    <svg className="op-map" viewBox={CA_VIEWBOX} aria-hidden="true">
-      <path d={CA_PATH} className="op-map__state" />
-      {pins.map(city => {
-        const at = CA_PINS[city];
-        if (!at) return null;
-        const on = !active || active === city;
-        return (
-          <g key={city} className={`op-map__pin${on ? ' is-on' : ''}`} transform={`translate(${at[0]} ${at[1]})`}>
-            {active === city && <circle r="13" className="op-map__halo" />}
-            <circle r={active === city ? 5.5 : 4} />
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
-function SfMap() {
-  return (
-    <svg className="op-map op-map--sf" viewBox="0 0 132 110" aria-hidden="true">
-      <path d={SF_MAP.outline} className="op-map__state" />
-      <g className="op-map__pin is-on" transform={`translate(${SF_MAP.pin[0]} ${SF_MAP.pin[1]})`}>
-        <circle r="11" className="op-map__halo" />
-        <circle r="5" />
-      </g>
-    </svg>
-  );
-}
-
-function GenericMap({ seed = 1, pins = 1 }: { seed?: number; pins?: number }) {
-  // Stylised street map: a block grid, a river and a park, with a pin (or a few) placed from the name
-  const spots = Array.from({ length: pins }, (_, i) => [28 + ((seed * (i + 3) * 37) % 76), 24 + ((seed * (i + 5) * 53) % 62)] as const);
-  return (
-    <svg className="op-map op-map--sf" viewBox="0 0 132 110" aria-hidden="true">
-      <rect x="4" y="4" width="124" height="102" rx="16" className="op-map__state" />
-      <g className="op-map__street">
-        {[26, 48, 70, 92].map(x => <path key={`v${x}`} d={`M${x} 8V102`} />)}
-        {[24, 46, 68, 90].map(y => <path key={`h${y}`} d={`M8 ${y}H124`} />)}
-        <path d="M8 98L124 12" />
-      </g>
-      <path d="M4 70C30 62 52 86 84 74S116 52 128 58" className="op-map__river" />
-      <rect x="52" y="26" width="22" height="16" rx="4" className="op-map__park" />
-      {spots.map(([x, y], i) => (
-        <g key={i} className="op-map__pin is-on" transform={`translate(${x} ${y})`}>
-          {i === 0 && <circle r="11" className="op-map__halo" />}
-          <circle r={i === 0 ? 5 : 3.5} />
-        </g>
-      ))}
-    </svg>
-  );
-}
-
 
 /**
  * A people group that starts folded: overlapping avatars plus a short line of names, with an
@@ -156,20 +112,35 @@ export default function OfficePanel({ kind, name, region, onClose, onBack, onOpe
   const info = officeInfo(name);
 
   const people: DirectoryMember[] = isRegion ? rosterMembers({ region: name }) : rosterMembers({ office: name });
-  const regionOfOffice = region || people[0]?.region || '';
-  // Offices of a region come from the people who sit in them
+  const demoOffice = isRegion ? undefined : findDemoOffice(name);
+  // HQ is not a region of offices: describe headquarters instead
+  const regionMeta = !isRegion ? undefined : name === 'HQ'
+    ? { name: 'HQ', hub: '', timeZoneLabel: 'Pacific time', focus: HQ_OFFICE.focus, about: `${HQ_OFFICE.about} Works with all 15 regions and their ${DEMO_OFFICES.length} offices.` }
+    : findDemoRegion(name);
+  const regionOfOffice = region || demoOffice?.region || people[0]?.region || '';
+  // Offices of a region come from the office directory, plus any office its people sit in
   const officeNames = isRegion
-    ? Array.from(new Set(people.filter((m) => m.role === 'local' || m.office !== `${name} region`).map((m) => m.office).filter((o) => o && o !== 'HQ' && !/ region$/.test(o)))).sort()
+    ? Array.from(new Set([
+      ...(name === 'HQ' ? ['HQ'] : officesOfRegion(name).map((o) => o.name)),
+      ...people.map((m) => m.office).filter((o) => o && (name === 'HQ' || o !== 'HQ') && !/ region$/.test(o)),
+    ]))
     : [];
-  const officeRows = officeNames.map((o) => ({ ...officeInfo(o), name: o, members: people.filter((m) => m.office === o).length }));
+  // Hub office first, then by size
+  const officeRows = officeNames
+    .map((o) => ({ ...officeInfo(o), name: o, hub: Boolean(findDemoOffice(o)?.hub), members: people.filter((m) => m.office === o).length }))
+    .sort((x, y) => Number(y.hub) - Number(x.hub) || y.members - x.members || x.name.localeCompare(y.name));
+  const lead = !isRegion && name !== 'HQ' ? officeLeadOf(name) : undefined;
+  const leadMember = lead ? people.find((m) => m.name === lead.displayName) : undefined;
   const admins = isRegion
     ? people.filter((m) => m.role === 'region' || (name === 'HQ' && m.role === 'hq'))
     : name === 'HQ'
       ? people.filter((m) => m.role === 'hq')
-      : rosterMembers({ region: regionOfOffice }).filter((m) => m.role === 'region');
+      : [
+        ...(leadMember && leadMember.role !== 'region' ? [leadMember] : []),
+        ...rosterMembers({ region: regionOfOffice }).filter((m) => m.role === 'region'),
+      ];
   const owned = people.reduce((n, m) => n + (m.mix ? m.mix.reduce((a, b) => a + b, 0) : 0), 0);
   const key = people.reduce((n, m) => n + (m.mix ? m.mix[3] + m.mix[4] : 0), 0);
-  const seed = hash(name);
 
   const coverage = isRegion && officeRows.length ? Math.round(officeRows.reduce((n, o) => n + o.cov, 0) / officeRows.length) : info.cov;
   const stats: Array<[string, string | number]> = isRegion
@@ -182,10 +153,8 @@ export default function OfficePanel({ kind, name, region, onClose, onBack, onOpe
   const recent = people.flatMap((m) => m.recent.slice(0, 1).map((line) => ({ who: m.name, line, days: m.days ?? 0 }))).sort((a, b) => a.days - b.days).slice(0, 4);
   const inactive = people.filter((m) => !m.active).length;
   const cities = officeRows.map((o) => cityOf(o.name));
-  const city = cityOf(name);
-  const map = isRegion
-    ? (name === 'California' ? <CaMap pins={Object.keys(CA_PINS)} /> : <GenericMap seed={seed} pins={Math.min(4, Math.max(2, officeRows.length))} />)
-    : city === 'San Francisco' ? <SfMap /> : CA_PINS[city] ? <CaMap pins={[city]} active={city} /> : <GenericMap seed={seed} />;
+  const map = isRegion ? <OfficeMap region={name} /> : demoOffice ? <OfficeMap office={demoOffice} /> : null;
+  const now = localTime(info.timeZone);
 
   return (
     <aside className="op" aria-label={isRegion ? 'Region details' : 'Office details'}>
@@ -194,8 +163,8 @@ export default function OfficePanel({ kind, name, region, onClose, onBack, onOpe
           <button type="button" className="modal-close-btn" onClick={onBack} aria-label="Back to region"><CaretLeft className="h-4 w-4" /></button>
         )}
         <div className="op__titles">
-          <span className="op__kicker">{isRegion ? 'Region' : `Office · ${regionOfOffice === 'HQ' ? 'California' : regionOfOffice || 'Region'}`}</span>
-          <h3>{!isRegion && name === 'HQ' ? 'HQ · San Francisco Office' : name}</h3>
+          <span className="op__kicker">{isRegion ? 'Region' : `Office · ${regionOfOffice === 'HQ' || name === 'HQ' ? 'Headquarters' : regionOfOffice || 'Region'}`}</span>
+          <h3>{!isRegion && name === 'HQ' ? `HQ · ${HQ_OFFICE.city}` : name}</h3>
         </div>
         <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close"><X className="h-4 w-4" /></button>
       </header>
@@ -204,9 +173,14 @@ export default function OfficePanel({ kind, name, region, onClose, onBack, onOpe
           {map}
           <div className="op__loc-txt">
             <span className="op__city">{isRegion ? name : info.city}</span>
-            <span className="op__addr">{isRegion ? `${officeRows.length} offices · Pacific time` : info.addr}</span>
+            {isRegion ? (
+              <span className="op__addr">{officeRows.length} {officeRows.length === 1 ? 'office' : 'offices'} · {regionMeta?.timeZoneLabel || 'Local time'}</span>
+            ) : (
+              <span className="op__addr op__addr--lines"><span>{info.addrLines[0]}</span>{info.addrLines[1] && <span>{info.addrLines[1]}</span>}</span>
+            )}
             {isRegion && cities.length > 0 && <span className="op__time"><MapPin size={12} />{cities.join(', ')}</span>}
-            {!isRegion && <span className="op__time"><Clock size={12} />7:30 AM local · {info.tz}</span>}
+            {!isRegion && now && <span className="op__time"><Clock size={12} />{now} local · {info.tz}</span>}
+            {!isRegion && info.phone && <span className="op__time"><Phone size={12} />{info.phone}{info.opened ? ` · Since ${info.opened}` : ''}</span>}
             {!isRegion && <button type="button" className="op__link" onClick={() => onCopy(info.addr)}><Copy size={11} /> Copy address</button>}
           </div>
         </div>
@@ -217,8 +191,10 @@ export default function OfficePanel({ kind, name, region, onClose, onBack, onOpe
 
         <div className="op__sec">
           <div className="op__sec-t">Overview</div>
-          <p className="op__about">{isRegion ? `Covers ${officeRows.length} offices across ${name}, with ${people.length} members and ${admins.length} ${admins.length === 1 ? 'admin' : 'admins'}.` : info.about}</p>
-          <div className="op__chips">{(isRegion ? ['State legislature', 'Local government', 'Media relations', 'Partnerships'] : info.fns).map(f => <span key={f}>{f}</span>)}</div>
+          <p className="op__about">{isRegion
+            ? `${regionMeta?.about ? `${regionMeta.about} ` : ''}${officeRows.length} offices, ${people.length} members and ${admins.length} ${admins.length === 1 ? 'admin' : 'admins'}${regionMeta?.hub ? `; the regional team sits in the ${regionMeta.hub.replace(/ Office$/, '')} office` : ''}.`
+            : `${info.about}${lead && lead.role !== 'REGION' ? ` Led by ${lead.displayName}.` : ''}`}</p>
+          <div className="op__chips">{(isRegion ? (regionMeta?.focus || ['State legislature', 'Local government', 'Media relations', 'Partnerships']) : info.fns).map(f => <span key={f}>{f}</span>)}</div>
         </div>
 
         {isRegion && officeRows.length > 0 && (
@@ -226,7 +202,7 @@ export default function OfficePanel({ kind, name, region, onClose, onBack, onOpe
             <div className="op__sec-t">Offices</div>
             {officeRows.map(o => (
               <button key={o.name} type="button" className="op__off" onClick={() => onOpenOffice(o.name)}>
-                <span className="op__off-who"><b>{o.name}</b><em>{o.members} members · {o.addr}</em></span>
+                <span className="op__off-who"><b>{o.name}</b><em>{o.hub ? 'Regional hub · ' : ''}{o.members} members · {o.addrLines[0]}</em></span>
                 <span className="op__off-cov"><i><em style={{ width: `${o.cov}%` }} /></i>{o.cov}%</span>
                 <CaretRight size={12} />
               </button>
@@ -254,7 +230,7 @@ export default function OfficePanel({ kind, name, region, onClose, onBack, onOpe
         )}
 
         <PeopleGroup
-          title={isRegion || name === 'HQ' ? 'Admins' : 'Region admin'}
+          title={isRegion || name === 'HQ' ? 'Admins' : 'Office lead & region admin'}
           people={admins}
           renderRow={(m) => (
             <button key={m.id} type="button" className="op__person op__person--btn" onClick={() => onOpenMember(m.name)}>

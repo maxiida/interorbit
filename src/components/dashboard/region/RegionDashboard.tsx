@@ -32,9 +32,8 @@ import { useAuth } from '@/components/AuthProvider'
 import Toast from '@/components/Toast'
 import SectionHeader from '../shared/SectionHeader'
 import { AnnouncementBell } from '@/components/announcements/AnnouncementBell'
-import RegionCityMap from './RegionCityMap'
 import DonutChart from '../shared/DonutChart'
-import { ComparisonPanel, ComparisonTable, KeyMetricsPanel, RelationshipMixPanel, TargetCoveragePanel, useRelationshipInsights } from '../shared/RelationshipPanels'
+import { ComparisonTable, KeyMetricsPanel, RelationshipMixPanel, TargetCoveragePanel, useRelationshipInsights } from '../shared/RelationshipPanels'
 import type { AiInsightResponse } from '@/lib/ai/types'
 import { getAiInsightContextCacheKey, readAiInsightCache, writeAiInsightCache } from '@/lib/dashboard/aiInsightCache'
 import type { RegionDashboardData } from '@/lib/dashboard/regionDashboardTypes'
@@ -936,10 +935,8 @@ export default function RegionDashboard({ region }: RegionDashboardProps) {
               </div>
             )}
                 </KeyMetricsPanel>
-                <RegionCityMap regionName={data.regionName} offices={insights.rows} cityCounts={data.cityCounts ?? cityDistribution} />
                 <TargetCoveragePanel data={insights} />
                 <RelationshipMixPanel data={insights} focus={mixFocus} onFocusChange={setMixFocus} />
-                <ComparisonPanel title="Office Comparison" label="Office" rows={insights.rows} />
               </>
             )}
           </>

@@ -1511,7 +1511,7 @@ export const MOCK_RECORDS: MockPrmRecord[] = [
   {
     id: 13001,
     orgName: 'Cook County Department of Industry & Technology',
-    contactName: 'Hannah Reed',
+    contactName: 'Hannah Whitlock',
     contactTitle: 'Division Chief',
     department: 'Industry Development Division',
     city: 'Chicago',

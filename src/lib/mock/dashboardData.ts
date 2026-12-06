@@ -13,6 +13,7 @@ import type {
   RegionOrganizationStat,
 } from '@/lib/dashboard/regionDashboardTypes'
 import { HELIX_RECORDS } from './helixRecords'
+import { buildMockPendingApprovalSummary, buildTaskCenterMockAnnouncements } from './taskCenter'
 import { REGION_CITIES, REGION_LIST, REGION_LOCAL_OFFICES, TARGET_LIST } from './constants'
 
 // ── Dictionaries ────────────────────────────────────────────────
@@ -461,13 +462,8 @@ export const MOCK_HQ_DATA: HQDashboardData = {
     q4: 0.75 + Math.round(Math.random() * 16) / 100,
     targetCoverage: 0.68 + Math.round(Math.random() * 20) / 100,
   })),
-  pendingApprovals: [
-    { id:1, type:'update',   title:'Update contact info for "LA County Industry & Technology"', submittedBy:'James Carter',   region:'California', daysAgo:1 },
-    { id:2, type:'delete',   title:'Delete duplicate "Houston Ledger" record', submittedBy:'Daniel Brooks',   region:'Texas', daysAgo:2 },
-    { id:3, type:'transfer', title:'Transfer records under "National Courier"',   submittedBy:'Sarah Thompson',   region:'Mid-Atlantic', daysAgo:3 },
-    { id:4, type:'update',   title:'Update contact info for "New York City Ledger"',   submittedBy:'Ryan Mitchell',   region:'New York', daysAgo:4 },
-    { id:5, type:'delete',   title:'Delete expired relationship records (2)', submittedBy:'Kevin Walsh',   region:'Mountain West', daysAgo:5 },
-  ],
+  pendingApprovals: buildMockPendingApprovalSummary(5),
+
   geoDistribution: GEO_DISTRIBUTION,
 }
 
@@ -677,38 +673,7 @@ function buildMockRegionAiContext(params: {
   }
 }
 
-const demoDate = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
-const DEMO_ANNOUNCEMENTS: AnnouncementItem[] = [
-      {
-        id: 1,
-        priority: 'urgent',
-        title: 'Target list for next quarter',
-        content: 'Each region: add next quarter\u2019s local targets by the end of the month, focusing on regulators, utilities and media. HQ reviews coverage next month.',
-        publishedAt: demoDate(-2),
-      },
-      {
-        id: 2,
-        priority: 'high',
-        title: 'Key media relationships are going cold',
-        content: 'Several editors and senior reporters have not been reached in 60+ days. Check your overdue list and set a next step for each.',
-        publishedAt: demoDate(-7),
-      },
-      {
-        id: 3,
-        priority: 'normal',
-        title: 'Relationship data quality review',
-        content: 'HQ reviews data quality mid-month. Check that key contacts have a Level, a relationship strength and a recent interaction.',
-        publishedAt: demoDate(-12),
-      },
-      {
-        id: 4,
-        priority: 'normal',
-        title: 'Training: the new relationship model',
-        content: 'Region leads: join the online session on Type, Level, relationship strength and target lists.',
-        publishedAt: demoDate(-17),
-      },
-];
 
 /** Every city with relationships in a region: the region's city list plus the cities the sample records name. */
 function buildMockCityCounts(region: string, total: number) {
@@ -756,12 +721,9 @@ export function getMockRegionData(region: string): DashboardRegionDashboardData 
         rate: 0.65 + Math.round(Math.random() * 28) / 100,
       })),
     },
-    announcements: DEMO_ANNOUNCEMENTS,
-    pendingApprovals: [
-      { id: 1, type: 'update', title: 'Update organization for "Robert Kim"', submittedBy: 'Amy Patel', region, daysAgo: 1 },
-      { id: 2, type: 'delete', title: 'Delete a media contact record', submittedBy: 'Mark Sullivan', region, daysAgo: 2 },
-      { id: 3, type: 'transfer', title: 'Transfer records from a departed employee (6)', submittedBy: 'Alex Turner', region, daysAgo: 3 },
-    ],
+    // Same announcements as the Announcements page, so the dashboard and the inbox agree
+    announcements: buildTaskCenterMockAnnouncements(region).map((item) => ({ id: item.id, priority: item.priority, title: item.title, content: item.content, publishedAt: item.createdAt.slice(0, 10) })),
+    pendingApprovals: buildMockPendingApprovalSummary(10, region),
   }
 
   const targetCount = legacyData.overview.targetList.reduce((sum, item) => sum + item.count, 0)

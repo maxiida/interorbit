@@ -18,7 +18,7 @@ export function roleLabel(role?: string): string {
   const normalizedRole = normalizeRole(role);
   if (normalizedRole === 'HQ') return 'HQ account';
   if (normalizedRole === 'REGION') return 'Region admin';
-  return 'Level-2 org account';
+  return 'Local account';
 }
 
 /**

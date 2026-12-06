@@ -18,8 +18,11 @@ export async function GET(request: NextRequest) {
   if (!USE_DB) {
     const zq = request.nextUrl.searchParams.get('region') || '';
     // Demo regions list their own offices so member accounts group under them.
+    // HQ is one headquarters, not a region with offices. Ids are unique across regions.
+    if (zq === 'HQ') return NextResponse.json([]);
+    const regionIndex = Object.keys(REGION_LOCAL_OFFICES).indexOf(zq);
     return NextResponse.json(
-      (REGION_LOCAL_OFFICES[zq] || DEFAULT_ORG_NAMES).map((orgName, i) => ({ id: -(i + 1), region: zq, orgName, sortOrder: i, isActive: true }))
+      (REGION_LOCAL_OFFICES[zq] || DEFAULT_ORG_NAMES).map((orgName, i) => ({ id: -((regionIndex + 1) * 100 + i + 1), region: zq, orgName, sortOrder: i, isActive: true }))
     );
   }
   try {

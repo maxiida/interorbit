@@ -1,5 +1,7 @@
 'use client';
 
+import OfficeMap from '@/components/members/OfficeMap';
+import { findDemoOffice, findDemoRegion, officeAddress, officesOfRegion } from '@/lib/mock/offices';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { CaretDown, DotsThree, MagnifyingGlass, PauseCircle, PlayCircle, Trash, UserCircle, X } from '@phosphor-icons/react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -560,7 +562,8 @@ export default function MembersPage() {
   }, [user]);
 
   useEffect(() => {
-    if (activeTab === 'region' && regionUsers.length === 0) void loadRegionUsers();
+    // The region panel (admins + offices) also shows on the Local tab until an office is picked.
+    if ((activeTab === 'region' || activeTab === 'local') && regionUsers.length === 0) void loadRegionUsers();
   }, [activeTab, loadRegionUsers, regionUsers.length]);
 
   const loadOrgDict = useCallback(async () => {
@@ -695,7 +698,8 @@ export default function MembersPage() {
     if (dirParam !== '|') { setExtraView(null); setActiveTab('all'); }
   }, [dirParam]);
 
-  const treeRegions = user?.role === 'HQ' ? [...REGION_OPTIONS, ...extraRegions] : [scopeRegion];
+  // HQ has its own node at the top of the tree, so it is not listed again as a region
+  const treeRegions = user?.role === 'HQ' ? [...REGION_OPTIONS.filter((r) => r !== 'HQ'), ...extraRegions] : [scopeRegion];
   const selectedOffice = activeTab === 'local' && accOfficeKey
     ? regionLocalOrgRows.find((org) => String(org.id ?? org.orgName) === accOfficeKey) ?? null
     : null;
@@ -1816,6 +1820,16 @@ export default function MembersPage() {
                   emphasis="section"
                   border={false}
                 />
+                {findDemoRegion(scopeRegion) && (
+                  <div className="ri-card acc-card acc-loc acc-loc--region">
+                    <OfficeMap region={scopeRegion} />
+                    <div>
+                      <b>{scopeRegion}</b>
+                      <span>{officesOfRegion(scopeRegion).length} offices · {findDemoRegion(scopeRegion)!.timeZoneLabel} · Hub: {findDemoRegion(scopeRegion)!.hub.replace(/ Office$/, '')}</span>
+                      <p>{findDemoRegion(scopeRegion)!.about}</p>
+                    </div>
+                  </div>
+                )}
                 <div className="ri-card acc-card">
                   <div className="acc-sec__head">
                     <b>Region admins</b>
@@ -1902,9 +1916,13 @@ export default function MembersPage() {
             {activeTab !== 'hq' && selectedOffice && (
               <div className="dashboard-panel acc-panel acc-panel--table">
                 <div className="table-headline">
-                  <div>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>{selectedOffice.orgName}</div>
-                    <div style={{ marginTop: 4, fontSize: 12, color: 'var(--text-secondary)' }}>{selectedOffice.region || scopeRegion} · {selectedOffice.accounts.length} of {MAX_LOCAL_ACCOUNTS_PER_ORG} accounts</div>
+                  <div className="acc-loc">
+                    {findDemoOffice(selectedOffice.orgName) && <OfficeMap office={findDemoOffice(selectedOffice.orgName)} />}
+                    <div>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>{selectedOffice.orgName}</div>
+                      <div style={{ marginTop: 4, fontSize: 12, color: 'var(--text-secondary)' }}>{selectedOffice.region || scopeRegion} · {Math.min(selectedOffice.accounts.length, MAX_LOCAL_ACCOUNTS_PER_ORG)} of {MAX_LOCAL_ACCOUNTS_PER_ORG} accounts</div>
+                      {findDemoOffice(selectedOffice.orgName) && <div style={{ marginTop: 4, fontSize: 12, color: 'var(--text-dim)' }}>{officeAddress(findDemoOffice(selectedOffice.orgName)!)}</div>}
+                    </div>
                   </div>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     <button

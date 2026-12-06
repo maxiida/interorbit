@@ -128,7 +128,7 @@ interface ApprovalItem {
   approvedBy: ApprovalApprover | null;
   recordId?: number;
   localOffice?: string;
-  changes?: Record<string, string | undefined>;
+  changes?: Record<string, string | { label?: string; old?: string; new?: string } | undefined>;
   record?: ApprovalRecordSnapshot | null;
   transferredCount?: number;
   fromUser?: ApprovalRequester;
@@ -189,7 +189,7 @@ interface ApprovalsPayload {
     decisionComment: string;
     requestedBy: ApprovalRequester;
     approvedBy: ApprovalApprover | null;
-    changes?: Record<string, string | undefined>;
+    changes?: Record<string, string | { label?: string; old?: string; new?: string } | undefined>;
     record?: ApprovalRecordSnapshot | null;
   }>;
   deleteRequests?: Array<{
@@ -391,10 +391,11 @@ function flattenApprovals(payload: ApprovalsPayload, source: DataMode): Approval
     record: item.record,
   }));
 
+  // Seeded demo transfers and office requests have no approval endpoint; the page decides them locally.
   const transferItems = (payload.transferRequests || []).map((item) => ({
     id: item.id,
     type: 'transfer' as const,
-    source,
+    source: (item as { isDemo?: boolean }).isDemo ? 'mock' as const : source,
     status: item.status,
     region: item.region,
     reason: item.reason,
@@ -411,7 +412,7 @@ function flattenApprovals(payload: ApprovalsPayload, source: DataMode): Approval
   const orgDictItems = (payload.orgDictRequests || []).map((item) => ({
     id: 0 as number,
     type: 'orgDict' as const,
-    source,
+    source: (item as { isDemo?: boolean }).isDemo ? 'mock' as const : source,
     status: item.status,
     region: item.region,
     reason: item.reason,
