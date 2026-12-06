@@ -1,0 +1,16 @@
+node_modules
+.next
+.git
+.github
+.claude
+dist
+docs
+!docs/ai-knowledge
+dev.db
+*.log
+.env
+.env.*
+Dockerfile*
+README.md
+tsconfig.tsbuildinfo
+

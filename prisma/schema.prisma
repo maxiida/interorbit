@@ -1,0 +1,744 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+/// System users: local accounts and Azure AD SSO users, with role and region assignment
+model User {
+  /// Unique user ID (employee ID; a String to keep leading zeros and format changes)
+  id                       String            @id
+  /// Login username = pre-provisioned account = company email prefix (unique)
+  username                 String            @unique
+  /// Password hash (for password sign-in; NULL means SSO only)
+  /// HQ/REGION can set one; LOCAL defaults to NULL
+  /// Note: password sign-in is a transitional option; SSO is the long-term default
+  passwordHash             String?
+  /// Display name (employee name)
+  displayName              String            @default("")
+  /// Role: HQ | REGION (region) | LOCAL (level-2 org)
+  role                     String            @default("LOCAL")
+  /// Region code (optional for HQ; required for REGION/LOCAL)
+  region                   String            @default("")
+  /// MDM raw org name (display/profile only, not used for permissions)
+  localOffice              String            @default("")
+  /// Whether the account is enabled (false blocks sign-in and API access)
+  isActive                 Boolean           @default(true)
+  /// Account created at
+  createdAt                DateTime          @default(now())
+  /// Full work email (required at the API layer; SSO matches on this field)
+  email                    String?           @unique
+  /// Last successful sign-in (updated on credentials or first SSO sign-in, not on token refresh)
+  lastLoginAt              DateTime?
+  /// Account info last changed at (updated when role/region/isActive/email/displayName change)
+  updatedAt                DateTime          @updatedAt
+  /// MDM company (display only, not used for permissions)
+  company                  String            @default("") @db.VarChar(255)
+  /// MDM org (display only, not used for permissions)
+  organization             String            @default("") @db.VarChar(512)
+  // MDM profile fields (written by the backfill script or the add-user flow; display only)
+  sapEmployeeNumber        String?
+  adDomainAccount          String?
+  positionName             String?
+  dutyName                 String?
+  avatar                   String?           @db.Text
+  employeeStatusName       String?
+  leaderName               String?
+  mobilePhone              String?
+  imUserId                 String?
+  isOrganLeader            Boolean           @default(false)
+  mdmSyncedAt              DateTime?
+  /// Manually confirmed exception region; null = follow the MDM region (effectiveRegion = regionOverride ?? region)
+  regionOverride           String?
+  /// Current level-2 org ID (permission basis for LOCAL users; optional for HQ/REGION)
+  currentOrgId             Int?
+  currentOrg               OrgDict?          @relation(fields: [currentOrgId], references: [id])
+  deleteRequestsApproved   DeleteRequest[]   @relation("DeleteApprovedBy")
+  deleteRequestsMade       DeleteRequest[]   @relation("DeleteRequestedBy")
+  notifications            Notification[]
+  transferRequestsApproved TransferRequest[] @relation("TransferApprovedBy")
+  transferRequestsFrom     TransferRequest[] @relation("TransferFrom")
+  transferRequestsMade     TransferRequest[] @relation("TransferRequestedBy")
+  transferRequestsTo       TransferRequest[] @relation("TransferTo")
+  updateRequestsApproved   UpdateRequest[]   @relation("UpdateApprovedBy")
+  updateRequestsMade       UpdateRequest[]   @relation("UpdateRequestedBy")
+  orgDictRequestsMade      OrgDictRequest[]  @relation("OrgDictRequestedBy")
+  orgDictRequestsApproved  OrgDictRequest[]  @relation("OrgDictApprovedBy")
+
+  @@index([role])
+  @@index([region])
+  @@index([role, isActive])
+  @@index([region, isActive, displayName])
+  @@index([currentOrgId])
+  @@map("users")
+}
+
+/// Relationship records: the core entity, holding the contact, organization, interactions, and ownership
+model PrmRecord {
+  /// Record primary key (auto-increment)
+  id                           Int              @id @default(autoincrement())
+  /// Relationship type (e.g. government, media, industry)
+  stakeholderType                   String           @default("")
+  /// Admin level (e.g. federal, state, city)
+  adminLevel                   String           @default("")
+  /// City
+  city                         String           @default("")
+  /// Organization name
+  orgName                      String           @default("")
+  /// Department
+  department                   String           @default("")
+  /// Title (e.g. director, editor-in-chief)
+  contactTitle                 String           @default("")
+  /// Seniority (e.g. senior, mid-level, junior)
+  titleLevel                   String           @default("")
+  /// Contact name
+  contactName                  String           @default("")
+  /// Contact info (phone, messaging, etc.; JSON or free text)
+  contactInfo                  String           @db.Text
+  /// Priority (e.g. high, medium, low)
+  priority                     String           @default("")
+  /// Owner employee IDs (comma-separated)
+  maintainer                   String           @map("MaintainerID") @db.Text
+  /// Filler employee IDs (comma-separated)
+  filler                       String           @map("FillerID") @db.Text
+  /// Owner org name (kept for compatibility; to be removed in a later migration)
+  maintainerOrg                String           @default("")
+  /// Region code
+  region                       String           @default("")
+  /// Remarks
+  remark                       String           @db.Text
+  /// Latest interaction date (text, kept for compatibility; to be removed in a later migration)
+  latestInteractionDate        String           @default("")
+  /// Latest interaction summary
+  latestInteractionRecord      String           @db.Text
+  /// Latest interaction feedback
+  latestInteractionFeedback    String           @db.Text
+  /// Total interactions
+  totalInteractions            Int              @default(0)
+  /// Last manual confirmation time
+  lastConfirmedAt              DateTime         @default(now())
+  /// Soft-deleted flag
+  isDeleted                    Boolean          @default(false)
+  /// Soft-deleted at
+  deletedAt                    DateTime?
+  /// User who deleted it ID
+  deletedByUserId              String?
+  /// Record created at
+  createdAt                    DateTime         @default(now())
+  /// Record last updated at
+  updatedAt                    DateTime         @updatedAt
+  /// Target category dictionary foreign key
+  /// Relationship model (src/lib/relationshipModel.ts). Empty = derived from the legacy fields on read
+  relType                      String           @default("")
+  /// Contact level short name (Exec, Senior, Director, ...)
+  contactLevel                 String           @default("")
+  /// Stance toward us: ally | supportive | neutral | skeptical | opposed | unknown (empty = unknown)
+  stance                       String           @default("")
+  /// Focus areas, comma-separated short names
+  focusAreas                   String           @default("") @db.VarChar(500)
+  /// Who on our side knows this contact: [{ name, office, strength 0-4, role }]; null = derived from the owner
+  connections                  Json?
+  /// Next step and its due date (YYYY-MM-DD)
+  nextStep                     String           @default("") @db.VarChar(500)
+  nextStepDue                  String           @default("")
+  targetCategoryId            Int?
+  /// Latest interaction date (DateTime, replaces the latestInteractionDate String)
+  interactionDateDt            DateTime?
+  /// Owner org dictionary foreign key (replaces the plain-text maintainerOrg)
+  maintainerOrgId              Int?
+  /// Level-2 org the relationship formally belongs to (the single source for permissions and region)
+  ownerOrgId                   Int?
+  importBatchId                String?
+  /// Owner-derived region codes (comma-separated, for multiple owners)
+  maintainerDerivedRegionCode  String           @default("") @db.VarChar(512)
+  /// Owner-derived region names (" / " separated, for multiple owners)
+  maintainerDerivedRegionName  String           @default("") @db.VarChar(512)
+  /// Owner business unit codes (comma-separated)
+  maintainerMilitaryBranchCode String           @default("") @db.VarChar(512)
+  /// Owner business unit names (" / " separated)
+  maintainerMilitaryBranchName String           @default("") @db.VarChar(512)
+  /// Owner level-2 org codes (comma-separated)
+  maintainerSecondaryOrgCode   String           @default("") @db.VarChar(512)
+  /// Owner level-2 org names (" / " separated)
+  maintainerSecondaryOrgName   String           @default("") @db.VarChar(512)
+  /// Relationship data quality status:NORMAL / INFO_ANOMALY / EMPLOYEE_ANOMALY
+  relationStatus               String           @default("NORMAL") @map("relation_status")
+  deleteRequests               DeleteRequest[]
+  interactions                 InteractionLog[]
+  targetCategory              TargetCategory?  @relation(fields: [targetCategoryId], references: [id])
+  maintainerOrgDict            OrgDict?         @relation("MaintainerOrg", fields: [maintainerOrgId], references: [id])
+  ownerOrg                     OrgDict?         @relation("OwnerOrg", fields: [ownerOrgId], references: [id])
+  relationTags                 RelationTag[]
+  updateRequests               UpdateRequest[]
+
+  @@index([deletedByUserId])
+  @@index([targetCategoryId])
+  @@index([maintainerOrgId])
+  @@index([ownerOrgId])
+  @@index([region])
+  @@index([isDeleted])
+  @@index([importBatchId])
+  @@index([relationStatus])
+  // Composite index: covers the common "soft-delete filter + permission/batch filter + updatedAt sort" queries
+  @@index([isDeleted, updatedAt])
+  @@index([isDeleted, region, updatedAt])
+  @@index([isDeleted, importBatchId, updatedAt])
+  @@index([isDeleted, region, importBatchId, updatedAt])
+  @@index([isDeleted, region, lastConfirmedAt])
+  @@index([isDeleted, deletedAt])
+  @@index([isDeleted, ownerOrgId, updatedAt])
+  @@map("prm_records")
+}
+
+/// Interaction log: the interaction history of each relationship record
+model InteractionLog {
+  /// Log primary key (auto-increment)
+  id        Int       @id @default(autoincrement())
+  /// Linked relationship record ID
+  recordId  Int
+  /// Interaction date (text, kept for compatibility; to be removed in a later migration)
+  date      String    @default("")
+  /// Interaction type (e.g. visit, call, meal)
+  type      String    @default("")
+  /// Interaction description
+  content   String    @db.Text
+  /// Interaction feedback
+  feedback  String    @db.Text
+  /// Creator username or employee ID
+  createdBy String    @default("")
+  /// Record created at
+  createdAt DateTime  @default(now())
+  /// Last edited by (employee ID)
+  updatedBy String?
+  /// Last edited at
+  updatedAt DateTime?
+  /// Soft-deleted flag
+  isDeleted Boolean   @default(false)
+  /// Soft-deleted at
+  deletedAt DateTime?
+  /// Deleted by (employee ID)
+  deletedBy String?
+  /// Interaction date (DateTime, replaces the date String)
+  dateDt    DateTime?
+  record    PrmRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+
+  @@index([recordId], map: "interaction_logs_recordId_fkey")
+  @@index([dateDt])
+  @@index([isDeleted])
+  @@index([recordId, isDeleted, dateDt, createdAt])
+  @@map("interaction_logs")
+}
+
+/// Interaction audit log: trail of interaction creates, edits, and deletes
+model InteractionLogAudit {
+  id               String   @id @default(cuid())
+  interactionLogId Int
+  recordId         Int
+  action           String
+  changedBy        String
+  changedAt        DateTime @default(now())
+  changes          String   @db.Text
+
+  @@index([interactionLogId])
+  @@index([recordId])
+  @@index([changedBy])
+  @@map("interaction_log_audits")
+}
+
+/// Tag dictionary: relationship tags maintained by HQ (e.g. media type, industry)
+model Tag {
+  /// Tag primary key (auto-increment)
+  id           Int           @id @default(autoincrement())
+  /// Tag name (unique)
+  name         String        @unique
+  /// Enabled
+  isActive     Boolean       @default(true)
+  /// Created at
+  createdAt    DateTime      @default(now())
+  relationTags RelationTag[]
+
+  @@index([isActive, name])
+  @@map("tags")
+}
+
+/// Record-tag link table: many-to-many between relationship records and tags
+model RelationTag {
+  /// Link primary key (auto-increment)
+  id       Int       @id @default(autoincrement())
+  /// Linked relationship record ID
+  recordId Int
+  /// Linked tag ID
+  tagId    Int
+  record   PrmRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  tag      Tag       @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([recordId, tagId])
+  @@index([tagId], map: "relation_tags_tagId_fkey")
+  @@map("relation_tags")
+}
+
+/// Target category dictionary: relationship target categories maintained by HQ
+model TargetCategory {
+  /// Category primary key (auto-increment)
+  id         Int         @id @default(autoincrement())
+  /// Category name (unique)
+  name       String      @unique
+  /// Enabled
+  isActive   Boolean     @default(true)
+  /// Sort weight (ascending)
+  sortOrder  Int         @default(0)
+  /// Created at
+  createdAt  DateTime    @default(now())
+  prmRecords PrmRecord[]
+
+  @@index([isActive, sortOrder])
+  @@map("target_categories")
+}
+
+/// Edit requests: the approval flow for changes to relationship fields
+model UpdateRequest {
+  /// Request ID (cuid)
+  id                String    @id @default(cuid())
+  /// Linked relationship record ID
+  recordId          Int
+  /// Requester user ID
+  requestedByUserId String
+  /// Requester's region
+  region            String
+  /// Requester's local office
+  localOffice       String
+  /// Changes (JSON-serialized field diff)
+  changes           String    @db.Text
+  /// Reason for the change
+  reason            String    @db.Text
+  /// Approval status:pending | approved | rejected
+  status            String    @default("pending")
+  /// Approver user ID
+  approvedByUserId  String?
+  /// Approved at
+  approvedAt        DateTime?
+  /// Approval comment
+  decisionComment   String    @db.Text
+  /// Request created at
+  createdAt         DateTime  @default(now())
+  approvedBy        User?     @relation("UpdateApprovedBy", fields: [approvedByUserId], references: [id])
+  record            PrmRecord @relation(fields: [recordId], references: [id])
+  requestedBy       User      @relation("UpdateRequestedBy", fields: [requestedByUserId], references: [id])
+
+  @@index([status])
+  @@index([approvedByUserId], map: "update_requests_approvedByUserId_fkey")
+  @@index([recordId], map: "update_requests_recordId_fkey")
+  @@index([requestedByUserId], map: "update_requests_requestedByUserId_fkey")
+  @@index([region, status, createdAt])
+  @@index([status, createdAt])
+  @@index([requestedByUserId, createdAt])
+  @@map("update_requests")
+}
+
+/// Delete requests: the approval flow for soft-deleting relationship records
+model DeleteRequest {
+  /// Request ID (cuid)
+  id                String    @id @default(cuid())
+  /// Linked relationship record ID
+  recordId          Int
+  /// Requester user ID
+  requestedByUserId String
+  /// Requester's region
+  region            String
+  /// Requester's local office
+  localOffice       String
+  /// Reason for deletion
+  reason            String    @db.Text
+  /// Approval status:pending | approved | rejected
+  status            String    @default("pending")
+  /// Approver user ID
+  approvedByUserId  String?
+  /// Approved at
+  approvedAt        DateTime?
+  /// Approval comment
+  decisionComment   String    @db.Text
+  /// Request created at
+  createdAt         DateTime  @default(now())
+  approvedBy        User?     @relation("DeleteApprovedBy", fields: [approvedByUserId], references: [id])
+  record            PrmRecord @relation(fields: [recordId], references: [id])
+  requestedBy       User      @relation("DeleteRequestedBy", fields: [requestedByUserId], references: [id])
+
+  @@index([status])
+  @@index([approvedByUserId], map: "delete_requests_approvedByUserId_fkey")
+  @@index([recordId], map: "delete_requests_recordId_fkey")
+  @@index([requestedByUserId], map: "delete_requests_requestedByUserId_fkey")
+  @@index([region, status, createdAt])
+  @@index([status, createdAt])
+  @@index([requestedByUserId, createdAt])
+  @@map("delete_requests")
+}
+
+/// Transfer requests: the approval flow for changing who owns relationship records
+model TransferRequest {
+  /// Request ID (cuid)
+  id                String    @id @default(cuid())
+  /// Previous owner user ID
+  fromUserId        String
+  /// New owner user ID
+  toUserId          String
+  /// Region involved in the transfer
+  region            String    @default("")
+  /// Reason for the transfer
+  reason            String    @db.Text
+  /// Approval status:pending | approved | rejected
+  status            String    @default("pending")
+  /// Number of records actually transferred
+  transferredCount  Int       @default(0)
+  /// Requester user ID (may differ from fromUserId, e.g. when an admin files it on someone's behalf)
+  requestedByUserId String
+  /// Approver user ID
+  approvedByUserId  String?
+  /// Approved at
+  approvedAt        DateTime?
+  /// Approval comment
+  decisionComment   String    @db.Text
+  /// Request created at
+  createdAt         DateTime  @default(now())
+  approvedBy        User?     @relation("TransferApprovedBy", fields: [approvedByUserId], references: [id])
+  fromUser          User      @relation("TransferFrom", fields: [fromUserId], references: [id])
+  requestedBy       User      @relation("TransferRequestedBy", fields: [requestedByUserId], references: [id])
+  toUser            User      @relation("TransferTo", fields: [toUserId], references: [id])
+
+  @@index([status])
+  @@index([approvedByUserId], map: "transfer_requests_approvedByUserId_fkey")
+  @@index([fromUserId], map: "transfer_requests_fromUserId_fkey")
+  @@index([requestedByUserId], map: "transfer_requests_requestedByUserId_fkey")
+  @@index([toUserId], map: "transfer_requests_toUserId_fkey")
+  @@index([region, status, createdAt])
+  @@index([status, createdAt])
+  @@index([requestedByUserId, createdAt])
+  @@map("transfer_requests")
+}
+
+/// Announcements: system announcements from HQ to users by role/region
+model Announcement {
+  /// Announcement primary key (auto-increment)
+  id              Int       @id @default(autoincrement())
+  /// Title
+  title           String
+  /// Body
+  content         String    @db.Text
+  /// Priority:normal | urgent
+  priority        String    @default("normal")
+  /// Target role:ALL | HQ | REGION | LOCAL
+  targetRole      String    @default("ALL")
+  /// Target regions (empty string means all regions)
+  targetRegion    String    @default("")
+  /// Active
+  isActive        Boolean   @default(true)
+  /// Expires at (empty means never)
+  expiresAt       DateTime?
+  /// Created at
+  createdAt       DateTime  @default(now())
+  /// Last updated at
+  updatedAt       DateTime  @updatedAt
+  /// Creator user ID (employee ID; leading zeros must be kept)
+  createdByUserId String    @default("")
+  /// Publish status:published | draft
+  status          String?   @default("published")
+  /// Scheduled publish time (empty means publish immediately)
+  scheduledAt     DateTime?
+
+  @@index([isActive])
+  @@index([targetRole])
+  @@index([isActive, status, createdAt])
+  @@index([createdByUserId, status, createdAt])
+  @@index([isActive, targetRole, createdAt])
+  @@map("announcements")
+}
+
+
+/// Read receipts: one row per user who confirmed an announcement (region is kept so HQ can see read rate per region)
+model AnnouncementRead {
+  id             Int      @id @default(autoincrement())
+  announcementId Int
+  userId         String
+  region         String   @default("")
+  readAt         DateTime @default(now())
+
+  @@unique([announcementId, userId])
+  @@index([announcementId])
+  @@map("announcement_reads")
+}
+
+/// Replies from regions / offices to an announcement; HQ answers them from the Announcements page
+model AnnouncementReply {
+  id             Int      @id @default(autoincrement())
+  announcementId Int
+  userId         String
+  userName       String   @default("")
+  region         String   @default("")
+  content        String   @db.Text
+  /// HQ has answered or dismissed it
+  isHandled      Boolean  @default(false)
+  /// HQ answer (empty until answered)
+  answer         String?  @db.Text
+  createdAt      DateTime @default(now())
+
+  @@index([announcementId])
+  @@index([isHandled, createdAt])
+  @@map("announcement_replies")
+}
+
+/// In-app notifications: action results and approval notices sent to users
+model Notification {
+  /// Notification primary key (auto-increment)
+  id        Int      @id @default(autoincrement())
+  /// Recipient user ID
+  userId    String
+  /// Title
+  title     String
+  /// Body
+  body      String   @db.Text
+  /// Read
+  isRead    Boolean  @default(false)
+  /// Linked page URL (optional)
+  link      String   @default("")
+  /// Created at
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([userId, isRead])
+  @@index([userId, isRead, createdAt])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+/// Org dictionary: valid org names per region, for dropdowns and data normalization
+model OrgDict {
+  /// Dictionary primary key (auto-increment)
+  id         Int         @id @default(autoincrement())
+  /// Region code
+  region     String
+  /// Org name
+  orgName    String
+  /// Sort weight (ascending)
+  sortOrder  Int         @default(0)
+  /// Enabled
+  isActive   Boolean     @default(true)
+  /// Created at
+  createdAt  DateTime    @default(now())
+  maintainerRecords PrmRecord[] @relation("MaintainerOrg")
+  ownerRecords      PrmRecord[] @relation("OwnerOrg")
+  users             User[]
+  orgDictRequests   OrgDictRequest[]
+
+  @@unique([region, orgName])
+  @@index([region])
+  @@index([isActive, region, sortOrder, orgName])
+  @@map("org_dict")
+}
+
+/// Org-to-region mapping master data: synced org codes, org names, and region assignment
+model OrgRegionMapping {
+  /// Mapping primary key (auto-increment)
+  id Int @id @default(autoincrement())
+  /// Master data org code (the master data Code field as-is)
+  code String @unique
+  /// Org name
+  orgName String
+  /// Region code (master data ZoneCode / Room Code)
+  regionCode String @default("")
+  /// Region name
+  region String
+  /// Source system
+  sourceSystem String @default("MDM")
+  /// Last updated in the source system
+  sourceUpdatedAt DateTime?
+  /// Last synced into this system
+  lastSyncedAt DateTime @default(now())
+  /// Valid; old rows missing from a sync are marked false
+  isActive Boolean @default(true)
+  /// Created at
+  createdAt DateTime @default(now())
+  /// Last updated at
+  updatedAt DateTime @updatedAt
+
+  @@index([regionCode])
+  @@index([region])
+  @@index([orgName])
+  @@index([isActive])
+  @@map("org_region_mappings")
+}
+
+/// Scheduled sync job runs
+model SyncJobRun {
+  id            Int       @id @default(autoincrement())
+  jobName       String    @db.VarChar(100)
+  startedAt     DateTime
+  finishedAt    DateTime?
+  status        String    @db.VarChar(20)
+  createdCount  Int       @default(0)
+  updatedCount  Int       @default(0)
+  skippedCount  Int       @default(0)
+  failedCount   Int       @default(0)
+  disabledCount Int       @default(0)
+  errorSummary  String?   @db.Text
+  warnings      String?   @db.Text
+
+  @@index([jobName])
+  @@index([status])
+  @@index([startedAt])
+  @@map("sync_job_runs")
+}
+
+/// Org master data: the org structure synced from the master data system (MDM_Organization)
+model MdmOrganization {
+  /// Primary key (auto-increment)
+  id Int @id @default(autoincrement())
+  /// Master data org code
+  code String @unique
+  /// Org name
+  name String @default("")
+  /// Org short name
+  abbreviation String @default("")
+  /// Parent org code
+  superiorOrganization String @default("")
+  /// Parent org name
+  superiorOrganizationName String @default("")
+  /// Org level code
+  organizationalLevel String @default("")
+  /// Org level name
+  organizationalLevelName String @default("")
+  /// Org level depth
+  orgLevel Int?
+  /// Org type code
+  organizationalType String @default("")
+  /// Org type name
+  organizationalTypeName String @default("")
+  /// Org category code
+  organizationCatagoryCode String @default("")
+  /// Org category name
+  organizationCatagoryName String @default("")
+  /// Business format code
+  formats String @default("")
+  /// Business format name
+  formatsName String @default("")
+  /// Service line code
+  serviceLine String @default("")
+  /// Service line name
+  serviceLineName String @default("")
+  /// Product line code
+  productLineCode String @default("")
+  /// Product line name
+  productLineName String @default("")
+  /// Administrative city
+  administrativeCity String @default("")
+  /// City code
+  cityCode String @default("")
+  /// City name
+  cityName String @default("")
+  /// State code
+  provinceCode String @default("")
+  /// State name
+  provinceName String @default("")
+  /// Org path
+  orgPath String @db.Text
+  /// Org path codes
+  orgPathCode String @db.Text
+  /// Project code
+  projectCode String @default("")
+  /// Project name
+  projectName String @default("")
+  /// Responsible company code
+  rmCompany String @default("")
+  /// Responsible company name
+  rmCompanyName String @default("")
+  /// Master data status
+  status String @default("")
+  /// Department status
+  departmentStatus String @default("")
+  /// Master data created at
+  createDate DateTime?
+  /// Master data updated at
+  updateDate DateTime?
+  /// Org effective start date (raw YYYYMMDD)
+  organizationBeginDate String @default("")
+  /// Org effective end date (raw YYYYMMDD)
+  organizationEndDate String @default("")
+  /// MDM internal ID
+  mdmId Int?
+  /// SAP ID
+  sapId String @default("")
+  /// Platform code
+  ztCode String @default("")
+  /// Source system
+  sourceSystem String @default("MDM")
+  /// Last synced into this system
+  lastSyncedAt DateTime @default(now())
+  /// Still present in the latest full sync
+  isActive Boolean @default(true)
+  /// Local created at
+  createdAt DateTime @default(now())
+  /// Local updated at
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive])
+  @@index([superiorOrganization])
+  @@index([cityCode])
+  @@index([provinceCode])
+  @@index([updateDate])
+  @@index([isActive, lastSyncedAt])
+  @@map("mdm_organizations")
+}
+
+/// Level-2 org change requests: REGION submits create/edit/deactivate requests, HQ approves
+model OrgDictRequest {
+  /// Request ID (cuid)
+  id                String    @id @default(cuid())
+  /// Operation type:create | update | delete
+  type              String
+  /// Region
+  region            String
+  /// Linked existing OrgDict ID (required for update/delete; null for create)
+  orgDictId         Int?
+  /// Requested org name
+  orgName           String    @default("")
+  /// Changes JSON (update: {orgName?, sortOrder?, isActive?}; empty {} for create/delete)
+  changes           String    @db.Text
+  /// Reason for the change
+  reason            String    @db.Text
+  /// Approval status:pending | approved | rejected
+  status            String    @default("pending")
+  /// Requester user ID
+  requestedByUserId String
+  /// Approver user ID
+  approvedByUserId  String?
+  /// Approved at
+  approvedAt        DateTime?
+  /// Approval comment
+  decisionComment   String    @db.Text
+  /// Request created at
+  createdAt         DateTime  @default(now())
+  orgDict           OrgDict?  @relation(fields: [orgDictId], references: [id])
+  requestedBy       User      @relation("OrgDictRequestedBy", fields: [requestedByUserId], references: [id])
+  approvedBy        User?     @relation("OrgDictApprovedBy", fields: [approvedByUserId], references: [id])
+
+  @@index([status])
+  @@index([region])
+  @@index([requestedByUserId])
+  @@index([approvedByUserId])
+  @@map("org_dict_requests")
+}
+
+/// System-level settings (key-value). Sensitive values (such as API keys) are stored encrypted.
+model AppSetting {
+  /// Setting key, e.g. ai.provider
+  key             String   @id @db.VarChar(128)
+  /// Setting value (JSON string)
+  value           String   @db.Text
+  /// Last edited by user ID
+  updatedByUserId String?
+  /// Last edited at
+  updatedAt       DateTime @updatedAt
+
+  @@map("app_settings")
+}

@@ -1,0 +1,43 @@
+node_modules/
+.next/
+.env
+.env.local
+.env*.local
+.DS_Store
+**/.DS_Store
+*.tsbuildinfo
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.claude/
+.agents/
+skills-lock.json
+dist/
+tmp/
+imports/
+scripts/*.csv
+*.sql
+
+# ── Office documents ──────────────────────────────────────
+# Keep business documents outside the repository.
+*.pptx
+*.ppt
+*.docx
+*.doc
+*.pdf
+*.xlsx
+*.xls
+# Exception: import templates under docs/ belong to the project
+!docs/*.xlsx
+!docs/*.csv
+
+# ── Data and temporary output ─────────────────────────────
+# Temporary working directories
+/tmp_*/
+*.log
+
+# ── Editors ───────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp

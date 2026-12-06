@@ -1,0 +1,56 @@
+{
+  "name": "interorbit",
+  "version": "1.2.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:seed": "node --import tsx prisma/seed.ts",
+    "db:init": "prisma db push && node --import tsx prisma/seed.ts",
+    "setup": "npm run db:init",
+    "db:ensure-hq-admin": "node --import tsx prisma/ensure-hq-admin.ts",
+    "eval:classify": "npx tsx scripts/classification_eval.ts",
+    "classify:batch": "npx tsx scripts/batch-classify-records.ts"
+  },
+  "prisma": {
+    "seed": "node --import tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
+    "@prisma/client": "^5.14.0",
+    "bcryptjs": "^2.4.3",
+    "d3-geo": "^3.1.2",
+    "html2canvas": "^1.4.1",
+    "next": "^14.2.0",
+    "next-auth": "^4.24.14",
+    "node-cron": "^4.2.1",
+    "nprogress": "^0.2.0",
+    "ogl": "^1.0.11",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "topojson-client": "^3.1.0",
+    "us-atlas": "^3.0.1",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/d3-geo": "^3.1.1",
+    "@types/node": "^20.0.0",
+    "@types/node-cron": "^3.0.11",
+    "@types/nprogress": "^0.2.3",
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0",
+    "@types/topojson-client": "^3.1.5",
+    "@types/topojson-specification": "^1.0.5",
+    "autoprefixer": "^10.4.0",
+    "postcss": "^8.4.0",
+    "prisma": "^5.14.0",
+    "tailwindcss": "^3.4.0",
+    "tsx": "^4.7.0",
+    "typescript": "^5.4.0"
+  }
+}

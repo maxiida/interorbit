@@ -1,0 +1,1140 @@
+.assistantLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  pointer-events: none;
+}
+
+/* ── Floating button ─────────────────────────────────────────────────────── */
+
+.floatingButton {
+  position: fixed;
+  display: flex;
+  width: 54px;
+  height: 54px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  /* Soft glow that fades out completely, so there is never a visible ring */
+  background: radial-gradient(closest-side, rgba(54, 124, 247, 0.38), transparent);
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  filter: drop-shadow(0 6px 14px rgba(6, 15, 28, 0.55));
+  transition: transform 180ms ease, filter 180ms ease;
+}
+
+.floatingButtonStrands {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.floatingButtonTextTop,
+.floatingButtonTextBottom {
+  position: relative;
+  z-index: 1;
+  display: block;
+  color: rgba(255, 255, 255, 0.96);
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1;
+  text-shadow: 0 1px 4px rgba(4, 12, 24, 0.32);
+  user-select: none;
+}
+
+.floatingButtonTextTop {
+  font-size: 13px;
+}
+
+.floatingButtonTextBottom {
+  font-size: 12px;
+}
+
+.floatingButton:hover {
+  transform: scale(1.1);
+  filter: drop-shadow(0 6px 18px rgba(56, 189, 248, 0.45));
+}
+
+.floatingButton:focus-visible {
+  outline: 2px solid rgba(111, 165, 255, 0.7);
+}
+
+.floatingButton:active,
+.floatingButtonDragging {
+  cursor: grabbing;
+  transform: scale(0.98);
+  transition: none;
+}
+
+/* ── Chat window (phone-ratio tall panel) ────────────────────────────────── */
+
+.chatWindow {
+  position: fixed;
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 26px;
+  background:
+    radial-gradient(circle at 16% 22%, rgba(66, 128, 255, 0.1) 0%, transparent 30%),
+    radial-gradient(circle at 84% 16%, rgba(46, 232, 212, 0.07) 0%, transparent 28%),
+    radial-gradient(circle at 70% 56%, rgba(18, 186, 180, 0.05) 0%, transparent 30%),
+    rgba(6, 12, 24, 0.55);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  backdrop-filter: blur(28px) saturate(160%);
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.32),
+    0 4px 24px rgba(0, 0, 0, 0.18),
+    0 0 72px rgba(54, 124, 247, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.94);
+  pointer-events: auto;
+  transform-origin: bottom right;
+}
+
+.chatWindowEntering {
+  animation: ioAiWindowIn 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chatWindowDragging {
+  transition: none;
+}
+
+.chatWindowResizing {
+  transition: none;
+  user-select: none;
+  will-change: width, height;
+}
+
+/* ── Resize handles ──────────────────────────────────────────────────────── */
+
+.resizeEdgeRight {
+  position: absolute;
+  top: 30px;
+  right: 0;
+  bottom: 16px;
+  width: 8px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.resizeEdgeBottom {
+  position: absolute;
+  right: 16px;
+  bottom: 0;
+  left: 16px;
+  height: 8px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.resizeCorner {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.resizeCorner::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.4);
+  box-shadow:
+    -5px 0 0 rgba(255, 255, 255, 0.4),
+    0 -5px 0 rgba(255, 255, 255, 0.4),
+    -5px -5px 0 rgba(255, 255, 255, 0.25),
+    -10px 0 0 rgba(255, 255, 255, 0.25),
+    0 -10px 0 rgba(255, 255, 255, 0.25);
+}
+
+/* ── Top bar ─────────────────────────────────────────────────────────────── */
+
+.windowDragBar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.dragHandle {
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.windowControls {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  display: flex;
+  gap: 2px;
+}
+
+.windowHeaderDragging {
+  cursor: grabbing;
+}
+
+.iconButton {
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.iconButton:hover {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* ── Content area ────────────────────────────────────────────────────────── */
+
+.contentArea {
+  display: flex;
+  flex: 1 1 0%;
+  min-height: 0;
+  flex-direction: column;
+}
+
+/* ── Message list ────────────────────────────────────────────────────────── */
+
+.messageList {
+  display: flex;
+  flex: 1 1 0%;
+  min-height: 0;
+  flex-direction: column;
+  gap: 18px;
+  overflow-y: auto;
+  padding: 8px 18px 18px;
+}
+
+.messageRow {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  animation: messageSlideIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.messageRowUser {
+  justify-content: flex-end;
+  animation-name: userBubbleIn;
+}
+
+/* ── User bubble (translucent, right-aligned) ────────────────────────────── */
+
+.userBubble {
+  max-width: min(78%, 300px);
+  margin-left: auto;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.96);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* ── AI text (no bubble, left-aligned) ───────────────────────────────────── */
+
+.aiBlock {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+}
+
+.aiText {
+  max-width: 100%;
+  padding: 0 2px;
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 14px;
+  line-height: 1.68;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* ── Typing indicator ────────────────────────────────────────────────────── */
+
+.typingRow {
+  animation: messageSlideIn 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.thinkingLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 13px;
+}
+
+.thinkingShimmerText {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.35) 30%,
+    rgba(255, 255, 255, 0.95) 50%,
+    rgba(255, 255, 255, 0.35) 70%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmerSweep 1.8s linear infinite;
+}
+
+.thinkingDots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.thinkingDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(125, 235, 232, 0.9);
+  animation: ioAiTyping 1s ease-in-out infinite;
+}
+
+.thinkingDot:nth-child(2) {
+  animation-delay: 120ms;
+}
+
+.thinkingDot:nth-child(3) {
+  animation-delay: 240ms;
+}
+
+/* ── Input area (bottom capsule) ─────────────────────────────────────────── */
+
+.inputArea {
+  flex: 0 0 auto;
+  padding: 6px 16px 14px;
+}
+
+.inputCapsule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 8px 6px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.textarea {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  min-height: 28px;
+  max-height: 51px;
+  padding: 5px 0;
+  resize: none;
+  overflow-y: hidden;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.textarea::placeholder {
+  color: rgba(238, 246, 255, 0.5);
+}
+
+.sendBtn {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transform: scale(0);
+  opacity: 0;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+
+.sendBtnVisible {
+  transform: scale(1);
+  opacity: 1;
+}
+
+.sendBtn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.sendBtn:active {
+  transform: scale(0.9);
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.stopIcon {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.disclaimer {
+  padding-top: 5px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.28);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* ── Welcome hero ────────────────────────────────────────────────────────── */
+
+.welcomeHero {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 8px 30px 16px;
+  overflow-y: auto;
+  text-align: center;
+}
+
+.welcomeOrb {
+  width: 240px;
+  height: 120px;
+  flex: 0 0 auto;
+  -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 55%, transparent 100%);
+}
+
+.welcomeGreeting {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.3px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.welcomeHints {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 12px 0 0;
+}
+
+.welcomeHintLine {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.2px;
+  color: rgba(255, 255, 255, 0.28);
+  opacity: 0.6;
+  animation: ioAiHintBreathe 6.6s ease-in-out infinite;
+}
+
+.welcomeHeadline {
+  margin: 0;
+  max-width: 290px;
+  min-height: 2.9em;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: 0.2px;
+  color: rgba(255, 255, 255, 0.96);
+}
+
+.welcomeCaret {
+  display: inline-block;
+  width: 2px;
+  height: 0.95em;
+  margin-left: 3px;
+  vertical-align: -1px;
+  border-radius: 2px;
+  background: rgba(125, 211, 252, 0.95);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.7);
+  animation: ioAiCaret 1s steps(1) infinite;
+}
+
+/* ── Animations ──────────────────────────────────────────────────────────── */
+
+@keyframes ioAiPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 14px 34px rgba(6, 15, 28, 0.38),
+      0 0 0 1px rgba(255, 255, 255, 0.08),
+      0 0 18px rgba(45, 212, 191, 0.22);
+  }
+  50% {
+    box-shadow:
+      0 16px 38px rgba(6, 15, 28, 0.42),
+      0 0 0 1px rgba(255, 255, 255, 0.1),
+      0 0 28px rgba(56, 189, 248, 0.32);
+  }
+}
+
+@keyframes ioAiHintBreathe {
+  0%,
+  100% {
+    transform: scale(0.99);
+    opacity: 0.55;
+  }
+  15%,
+  85% {
+    transform: scale(0.995);
+    opacity: 0.6;
+  }
+  50% {
+    transform: scale(1.03);
+    opacity: 0.85;
+    color: rgba(255, 255, 255, 0.5);
+  }
+}
+
+@keyframes ioAiCaret {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  50.01%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ioAiWindowIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ioAiTyping {
+  0%,
+  80%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes shimmerSweep {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes messageSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes userBubbleIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ioAiMarkBreath {
+  0%,
+  100% {
+    box-shadow:
+      0 0 16px rgba(56, 189, 248, 0.24),
+      inset 0 0 9px rgba(186, 230, 253, 0.3),
+      inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  }
+  50% {
+    box-shadow:
+      0 0 24px rgba(56, 189, 248, 0.42),
+      inset 0 0 12px rgba(186, 230, 253, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+}
+
+/* ── Formatted text (markdown bold, bullet lists) ───────────────────────── */
+
+.aiText strong {
+  font-weight: 600;
+  color: rgba(255, 255, 255, 1);
+}
+
+.textLine {
+  min-height: 1.68em;
+}
+
+.bulletLine {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-left: 2px;
+}
+
+.bulletMarker {
+  flex: none;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.aiLink {
+  color: rgba(140, 180, 255, 0.9);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ── Streaming cursor ───────────────────────────────────────────────────── */
+
+.streamCursor {
+  display: inline;
+  color: rgba(140, 180, 255, 0.6);
+  animation: cursorBlink 1s step-end infinite;
+}
+
+@keyframes cursorBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+/* ── Thinking: elapsed timer + shimmer ──────────────────────────────────── */
+
+.thinkingTime {
+  color: rgba(255, 255, 255, 0.35);
+  font-size: 12px;
+}
+
+.thinkingLabel + .thinkingLabel {
+  margin-top: 6px;
+}
+
+.decisionShimmerText {
+  background: linear-gradient(
+    90deg,
+    rgba(54, 124, 247, 0.4) 30%,
+    rgba(111, 165, 255, 1) 50%,
+    rgba(54, 124, 247, 0.4) 70%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmerSweep 1.8s linear infinite;
+}
+
+.decisionAtomIcon {
+  flex: 0 0 auto;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+/* ── Thought header (collapsed thinking summary above AI messages) ──────── */
+
+.thoughtWrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.thoughtHeader {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  margin-bottom: 6px;
+  border: none;
+  background: none;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.thoughtChevron {
+  display: inline-block;
+  font-size: 14px;
+  transition: transform 200ms ease;
+  transform: rotate(0deg);
+}
+
+.thoughtChevronOpen {
+  transform: rotate(90deg);
+}
+
+.thoughtStepList {
+  display: flex;
+  flex-direction: column;
+  margin: 6px 0 8px;
+}
+
+.thoughtStepRow {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  animation: thoughtStepIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes thoughtStepIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.thoughtStepRail {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  width: 14px;
+}
+
+.thoughtStepDotDone,
+.thoughtStepDotActive {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 50%;
+}
+
+.thoughtStepDotDone {
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.thoughtStepDotActive {
+  background: rgba(255, 255, 255, 0.92);
+  animation: nodeBlink 1.1s ease-in-out infinite;
+}
+
+.thoughtStepIcon {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: rgba(255, 255, 255, 0.46);
+}
+
+.thoughtStepIconActive {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+@keyframes nodeBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+.thoughtStepConnector {
+  flex: 1 1 auto;
+  width: 1px;
+  min-height: 10px;
+  margin-top: 2px;
+  background: rgba(255, 255, 255, 0.2);
+  transform-origin: top;
+  animation: connectorGrow 500ms ease forwards;
+}
+
+@keyframes connectorGrow {
+  from { transform: scaleY(0); opacity: 0; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+
+.thoughtStepText,
+.thoughtStepTextActive {
+  flex: 1 1 auto;
+  padding-bottom: 10px;
+  font-size: 12.5px;
+  line-height: 18px;
+  white-space: pre-wrap;
+}
+
+.thoughtStepText {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.thoughtStepTextActive {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+/* ── Record card (AI search results) ────────────────────────────────────── */
+
+.recordCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 14px 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  backdrop-filter: blur(16px) saturate(120%);
+  animation: recordCardIn 280ms ease both;
+}
+
+.recordCard + .recordCard {
+  margin-top: 8px;
+}
+
+.cardClickable {
+  cursor: pointer;
+}
+
+@keyframes recordCardIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.recordCardOrg {
+  color: rgba(255, 255, 255, 0.96);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.recordCardSubtitle {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.recordCardMeta {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.recordCardTagRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.recordCardTag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.recordCardMaintainerRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.recordCardLabel {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.contactPillGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.contactPill {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  margin: 0;
+  padding: 0 8px 0 3px;
+  border: 1px solid rgba(140, 180, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(90, 140, 255, 0.14);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 11px;
+  font-family: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 150ms;
+}
+
+.contactPill:hover {
+  background: rgba(90, 140, 255, 0.26);
+}
+
+.contactPill:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.contactPillAvatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: rgba(140, 180, 255, 0.32);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  overflow: hidden;
+}
+
+.contactPillAvatarImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ── Decision (decision support) card ─────────────────────────────────────────────── */
+
+.decisionCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 14px 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(140, 180, 255, 0.22);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  backdrop-filter: blur(16px) saturate(120%);
+  animation: recordCardIn 280ms ease both;
+}
+
+.decisionCard + .decisionCard {
+  margin-top: 8px;
+}
+
+.decisionCardHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.decisionRank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.decisionRank1 {
+  background: linear-gradient(135deg, #7c6cff, #5a4bff);
+  color: #fff;
+}
+
+.decisionRank2 {
+  background: linear-gradient(135deg, #2dd4c8, #189a94);
+  color: #06302c;
+}
+
+.decisionRank3 {
+  background: linear-gradient(135deg, #ff9d6c, #ef6f3f);
+  color: #3a1600;
+}
+
+.decisionCardOrg {
+  flex: 1;
+  min-width: 0;
+  color: rgba(255, 255, 255, 0.96);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.decisionScore {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.decisionScoreHigh {
+  background: rgba(74, 222, 128, 0.2);
+  color: #4ade80;
+}
+
+.decisionScoreMid {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fbbf24;
+}
+
+.decisionScoreLow {
+  background: rgba(248, 113, 113, 0.2);
+  color: #f87171;
+}
+
+.decisionReason {
+  display: flex;
+  gap: 5px;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.decisionReasonMark {
+  flex-shrink: 0;
+  color: rgba(140, 180, 255, 0.9);
+  font-weight: 700;
+}
+
+.decisionUse {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+/* ── Small screens ───────────────────────────────────────────────────────── */
+
+@media (max-width: 640px) {
+  .floatingButton {
+    width: 48px;
+    height: 48px;
+  }
+
+  .floatingButtonTextTop {
+    font-size: 12px;
+  }
+
+  .floatingButtonTextBottom {
+    font-size: 11px;
+  }
+
+  .chatWindow {
+    border-radius: 22px;
+  }
+
+  .messageList {
+    padding: 8px 14px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floatingButton,
+  .floatingButton::before,
+  .chatWindow,
+  .thinkingDot {
+    animation: none;
+  }
+
+  .floatingButton,
+  .iconButton,
+  .textarea {
+    transition: none;
+  }
+}
+
+/* A faint ring so the button reads as clickable, and a label on hover */
+.floatingButton::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 999px;
+  border: 1px solid rgba(160, 200, 255, 0.28);
+  pointer-events: none;
+  transition: border-color 180ms ease, inset 180ms ease;
+}
+
+.floatingButton:hover::after {
+  inset: 0;
+  border-color: rgba(160, 200, 255, 0.55);
+}
+
+.floatingButtonHint {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 10px);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 7px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: rgba(22, 34, 50, 0.92);
+  color: rgba(248, 250, 252, 0.9);
+  font-size: 12.5px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(6px, -50%);
+  transition: opacity 160ms ease, transform 160ms ease;
+  pointer-events: none;
+}
+
+.floatingButtonHint kbd {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  font: inherit;
+  font-size: 11px;
+  color: rgba(248, 250, 252, 0.75);
+}
+
+.floatingButton:hover .floatingButtonHint,
+.floatingButton:focus-visible .floatingButtonHint {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
