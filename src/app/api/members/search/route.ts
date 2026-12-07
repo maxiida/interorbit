@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
 import { getSession } from '@/lib/auth';
 import { USE_DB, demoSessionForbidden } from '@/lib/db';
 import prisma from '@/lib/prisma';
@@ -132,6 +133,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, data: localResults.slice(0, 20) });
   } catch (error) {
     console.error('Local member search failed:', error);
-    return NextResponse.json({ success: false, error: 'Search failed: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ success: false, error: publicErrorMessage('Search failed', error) }, { status: 500 });
   }
 }

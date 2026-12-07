@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { USE_DB, dbUnavailable, demoSessionForbidden } from '@/lib/db';
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ notifications, unreadCount });
   } catch (error) {
     console.error('Failed to load notifications:', error);
-    return NextResponse.json({ error: 'Couldn’t load notifications: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t load notifications', error) }, { status: 500 });
   }
 }
 
@@ -56,6 +57,6 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Failed to mark notifications:', error);
-    return NextResponse.json({ error: 'Operation failed: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Operation failed', error) }, { status: 500 });
   }
 }

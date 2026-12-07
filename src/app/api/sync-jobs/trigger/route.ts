@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
 import { getSession } from '@/lib/auth';
 import { USE_DB, dbUnavailable, demoSessionForbidden } from '@/lib/db';
 import { runSingleJob, runAllJobsManual } from '@/server/jobs/scheduler';
@@ -58,6 +59,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ message: `Job ${job} triggered`, job, jobName }, { status: 202 });
   } catch (error) {
-    return NextResponse.json({ error: 'Trigger failed: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Trigger failed', error) }, { status: 500 });
   }
 }

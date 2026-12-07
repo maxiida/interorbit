@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
+import { aiRateLimitedResponse, takeAiRequest } from '@/lib/aiRateLimit'
 import type { RegionDashboardAiInput } from '@/lib/ai/types'
 import { isRegionRole } from '@/lib/userRole'
 import { analyzeRegionInsight } from '@/server/ai/insight/service'
@@ -32,6 +33,8 @@ export async function POST(request: NextRequest) {
   if (!isRegionRole(user.role) && user.role !== 'HQ') {
     return NextResponse.json({ error: 'You do not have access to AI region analysis' }, { status: 403 })
   }
+  const quota = takeAiRequest(user)
+  if (!quota.allowed) return aiRateLimitedResponse(quota.retryAfterSec)
 
   let body: unknown
   try {

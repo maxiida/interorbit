@@ -1,4 +1,5 @@
 import * as crypto from 'crypto';
+import { readServerSecret } from '@/lib/serverSecret';
 
 /**
  * Symmetric encryption for secrets stored in the database (AES-256-GCM).
@@ -7,8 +8,7 @@ import * as crypto from 'crypto';
  */
 
 function key(): Buffer {
-  const secret = process.env.SETTINGS_ENCRYPTION_KEY || process.env.NEXTAUTH_SECRET || '';
-  if (!secret) throw new Error('Missing SETTINGS_ENCRYPTION_KEY or NEXTAUTH_SECRET, so the key cannot be stored encrypted');
+  const secret = readServerSecret(['SETTINGS_ENCRYPTION_KEY', 'NEXTAUTH_SECRET']);
   return crypto.createHash('sha256').update(`interorbit-settings:${secret}`).digest();
 }
 

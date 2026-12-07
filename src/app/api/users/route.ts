@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
 import prisma from '@/lib/prisma';
 import { getSession, hashPassword } from '@/lib/auth';
 import { MOCK_PEOPLE, findMockPerson, type MockPerson } from '@/lib/mock/people';
@@ -350,7 +351,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(enriched);
   } catch (error) {
     console.error('Failed to fetch users:', error);
-    return NextResponse.json({ error: 'Couldn’t fetch users: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t fetch users', error) }, { status: 500 });
   }
 }
 
@@ -502,6 +503,26 @@ export async function POST(request: NextRequest) {
         if (idConflict.isActive && isRegionRole(idConflict.role)) {
           return NextResponse.json({ error: 'Already a member', user: idConflict }, { status: 409 });
         }
+        if (user.role !== 'HQ') {
+          if (normalizeRole(idConflict.role) === 'HQ') {
+            return NextResponse.json({ error: 'This person has an HQ account; ask HQ to change it' }, { status: 403 });
+          }
+          if (idConflict.isActive && normalizeRegionName(idConflict.region) !== normalizeRegionName(user.effectiveRegion)) {
+            return NextResponse.json({ error: 'This person is an active member in another region; ask HQ to move them' }, { status: 403 });
+          }
+        }
+        const takenUsername = username && username !== idConflict.username
+          ? await prisma.user.findFirst({ where: { username, NOT: { id: employeeId } }, select: { id: true } })
+          : null;
+        if (takenUsername) {
+          return NextResponse.json({ error: 'This username is taken; please choose another' }, { status: 409 });
+        }
+        const takenEmail = email && email !== idConflict.email
+          ? await prisma.user.findFirst({ where: { email, NOT: { id: employeeId } }, select: { id: true } })
+          : null;
+        if (takenEmail) {
+          return NextResponse.json({ error: 'This email is already linked to another account' }, { status: 409 });
+        }
         // All other cases (inactive with any role / active LOCAL) → upgrade to REGION and activate
         const reactivated = await prisma.user.update({
           where: { id: employeeId },
@@ -637,6 +658,9 @@ export async function POST(request: NextRequest) {
     }
 
     if (existing) {
+      if (user.role !== 'HQ' && normalizeRole(existing.role) === 'HQ') {
+        return NextResponse.json({ error: 'This person has an HQ account; ask HQ to change it' }, { status: 403 });
+      }
       if (existing.isActive) {
         return NextResponse.json({
           message: 'Already a member',
@@ -695,7 +719,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('Failed to add member:', error);
-    return NextResponse.json({ error: 'Couldn’t add member: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t add member', error) }, { status: 500 });
   }
 }
 
@@ -734,7 +758,19 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    // Region override: any HQ/REGION can set it; HQ or the override's owner can clear it
+    if (userId === user.id && (action === 'pause' || action === 'remove' || action === 'delete')) {
+      return NextResponse.json({ error: 'You cannot deactivate or delete the account you are signed in with' }, { status: 400 });
+    }
+
+    // Region override: HQ can set or clear it for anyone. A region admin can only claim a local member into
+    // its own region, or release one it claimed; never its own account or another admin's, since the
+    // override decides which region's data that account sees.
+    if ((action === 'setRegionOverride' || action === 'clearRegionOverride') && user.role !== 'HQ') {
+      if (targetUser.id === user.id || normalizeRole(targetUser.role) !== 'LOCAL') {
+        return NextResponse.json({ error: 'Region admins can only reassign local members' }, { status: 403 });
+      }
+    }
+
     if (action === 'setRegionOverride') {
       if (user.role !== 'HQ' && !isRegionRole(user.role)) {
         return NextResponse.json({ error: 'You do not have permission to change region assignment' }, { status: 403 });
@@ -742,6 +778,9 @@ export async function PATCH(request: NextRequest) {
       const newOverride = normalizeRegionName(String(body.regionOverride || '').trim());
       if (!newOverride) {
         return NextResponse.json({ error: 'regionOverride  is required' }, { status: 400 });
+      }
+      if (user.role !== 'HQ' && newOverride !== normalizeRegionName(user.effectiveRegion)) {
+        return NextResponse.json({ error: 'You can only assign members to your own region' }, { status: 403 });
       }
       await prisma.user.update({ where: { id: userId }, data: { regionOverride: newOverride } });
 
@@ -763,12 +802,9 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ message: 'Region assignment restored to the MDM default' });
     }
 
-    if (targetUser.role === 'HQ') {
+    if (normalizeRole(targetUser.role) === 'HQ') {
       if (user.role !== 'HQ') {
         return NextResponse.json({ error: 'You do not have permission to manage HQ accounts' }, { status: 403 });
-      }
-      if (userId === user.id && (action === 'pause' || action === 'remove' || action === 'delete')) {
-        return NextResponse.json({ error: 'You cannot deactivate or delete the account you are signed in with' }, { status: 400 });
       }
       if (action === 'delete') {
         await prisma.$transaction([
@@ -838,7 +874,6 @@ export async function PATCH(request: NextRequest) {
     });
   } catch (error) {
     console.error('Failed to update user access:', error);
-    const msg = error instanceof Error ? error.message : String(error);
-    return NextResponse.json({ error: `Couldn’t update user access: ${msg}` }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t update user access', error) }, { status: 500 });
   }
 }

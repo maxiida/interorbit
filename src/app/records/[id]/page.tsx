@@ -1,9 +1,10 @@
 import { redirect } from 'next/navigation';
 
-export default function RecordDetailPage({
+export default async function RecordDetailPage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
-  redirect(`/records?detail=${params.id}&detailTab=info`);
+  const { id } = await params;
+  redirect(`/records?detail=${encodeURIComponent(id)}&detailTab=info`);
 }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { notifyUser } from '@/lib/notify';
@@ -124,6 +125,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, data: updated });
   } catch (error) {
     console.error('Failed to approve office change request:', error);
-    return NextResponse.json({ error: 'Approval failed: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Approval failed', error) }, { status: 500 });
   }
 }

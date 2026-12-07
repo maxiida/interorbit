@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { getSession } from '@/lib/auth'
+import { aiRateLimitedResponse, takeAiRequest } from '@/lib/aiRateLimit'
 import { requestAiText, unwrapAiReply } from '@/server/ai/shared/apiClient'
 import { retrieveRelevantChunks } from '@/server/ai/chat/knowledgeRetriever'
 import { TARGET_COVERAGE_TOOLTIP, TARGET_PANEL_CONFIG } from '@/lib/dashboard/targetPanelConfig'
@@ -8,6 +9,8 @@ export const dynamic = 'force-dynamic'
 
 const MAX_CONTEXT_MESSAGES = 6
 const MAX_MESSAGE_LENGTH = 2000
+// Earlier turns come back from the client, so each one is capped too (answers run longer than questions).
+const MAX_CONTEXT_MESSAGE_LENGTH = 4000
 
 interface ChatMessage {
   role: 'user' | 'assistant'
@@ -226,6 +229,8 @@ export async function POST(request: NextRequest) {
       headers: { 'Content-Type': 'application/json' },
     })
   }
+  const quota = takeAiRequest(user)
+  if (!quota.allowed) return aiRateLimitedResponse(quota.retryAfterSec)
 
   let body: { message?: string; context?: ChatMessage[]; sessionId?: string }
   try {
@@ -261,6 +266,7 @@ export async function POST(request: NextRequest) {
             typeof m.content === 'string',
         )
         .slice(-MAX_CONTEXT_MESSAGES)
+        .map((m): ChatMessage => ({ role: m.role, content: m.content.slice(0, MAX_CONTEXT_MESSAGE_LENGTH) }))
     : []
 
   const tooltipAnswer = buildTooltipAnswer(message)

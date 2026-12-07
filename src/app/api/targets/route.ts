@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
 import { SEGMENT_NAMES } from '@/lib/segments';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
     });
     return NextResponse.json(targets);
   } catch (error) {
-    return NextResponse.json({ error: 'Couldn’t load target list: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t load target list', error) }, { status: 500 });
   }
 }
 
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(target, { status: 201 });
   } catch (error: any) {
     if (error?.code === 'P2002') return NextResponse.json({ error: 'This item already exists' }, { status: 400 });
-    return NextResponse.json({ error: 'Create failed: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Create failed', error) }, { status: 500 });
   }
 }
 
@@ -73,7 +74,7 @@ export async function PUT(request: NextRequest) {
     });
     return NextResponse.json(target);
   } catch (error) {
-    return NextResponse.json({ error: 'Couldn’t save changes: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t save changes', error) }, { status: 500 });
   }
 }
 
@@ -92,6 +93,6 @@ export async function DELETE(request: NextRequest) {
     await prisma.targetCategory.delete({ where: { id } });
     return NextResponse.json({ success: true });
   } catch (error) {
-    return NextResponse.json({ error: 'Couldn’t delete: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t delete', error) }, { status: 500 });
   }
 }

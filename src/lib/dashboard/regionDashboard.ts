@@ -73,16 +73,6 @@ function parsePinnedAnnouncementTitle(rawTitle: string) {
   }
 }
 
-interface RawSnapshotRow {
-  year: number | bigint
-  quarter: number | bigint
-  maintenanceRate: number
-  targetCoverage: number
-  totalRecords: number | bigint
-  updatedRecords: number | bigint
-  createdAt: string | Date
-}
-
 function normalizeRawValue<T>(value: T): T {
   return JSON.parse(
     JSON.stringify(value, (_, currentValue) =>
@@ -598,38 +588,10 @@ async function loadAnnouncements(regionName: string): Promise<RegionAnnouncement
   }
 }
 
-async function loadMaintenanceHistory(regionName: string): Promise<RegionMaintenanceHistoryItem[]> {
-  try {
-    const rows = normalizeRawValue(
-      await prisma.$queryRawUnsafe<RawSnapshotRow[]>(
-        `SELECT year, quarter, maintenanceRate, targetCoverage, totalRecords, updatedRecords, createdAt
-           FROM quarterly_metric_snapshots
-          WHERE region = ?
-            AND COALESCE(localOffice, '') = ''
-          ORDER BY year DESC, quarter DESC, createdAt DESC`,
-        regionName,
-      ),
-    )
-
-    const deduped = new Map<string, RawSnapshotRow>()
-    rows.forEach((row) => {
-      const key = `${row.year}-${row.quarter}`
-      if (!deduped.has(key)) deduped.set(key, row)
-    })
-
-    return Array.from(deduped.values())
-      .map(row => ({
-        label: `${Number(row.year)} Q${Number(row.quarter)}`,
-        maintenanceRate: Number(row.maintenanceRate || 0),
-        targetMaintenanceRate: Number(row.targetCoverage || 0),
-        totalRecords: Number(row.totalRecords || 0),
-        updatedRecords: Number(row.updatedRecords || 0),
-        source: 'snapshot' as const,
-      }))
-      .slice(0, 6)
-  } catch {
-    return []
-  }
+// Quarter-by-quarter history needs stored quarterly snapshots, and this schema has no snapshot table yet,
+// so the real dashboard reports none (hasSnapshotHistory = false) instead of querying a table that does not exist.
+async function loadMaintenanceHistory(_regionName: string): Promise<RegionMaintenanceHistoryItem[]> {
+  return []
 }
 
 async function loadPendingApprovals(regionName: string) {

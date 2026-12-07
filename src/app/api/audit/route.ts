@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { USE_DB, demoSessionForbidden } from '@/lib/db';
@@ -117,6 +118,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error('Failed to load audit trail:', error);
-    return NextResponse.json({ error: 'Couldn’t load audit log: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t load audit log', error) }, { status: 500 });
   }
 }

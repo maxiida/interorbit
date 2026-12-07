@@ -1,5 +1,6 @@
 import { relationshipColumnsFromInput } from '@/lib/relationshipPersist';
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
 import prisma from '@/lib/prisma';
 import { getSession, buildRecordAccessFilter } from '@/lib/auth';
 import { USE_DB, dbUnavailable } from '@/lib/db';
@@ -38,6 +39,7 @@ async function refreshRecordInteractionSummary(recordId: number) {
 export async function POST(request: NextRequest) {
   const session = await getSession();
   if (!USE_DB || session?.isMock) {
+    if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
     const body = await request.json();
     const log = createMockInteraction(body, session?.displayName || 'Demo User');
     if (!log) return NextResponse.json({ error: 'Record not found' }, { status: 404 });
@@ -121,7 +123,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ...log, createdByName: user.displayName || user.id }, { status: 201 });
   } catch (error) {
     console.error('Failed to create interaction:', error);
-    return NextResponse.json({ error: 'Couldn’t create activity: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t create activity', error) }, { status: 500 });
   }
 }
 
@@ -130,6 +132,7 @@ export async function POST(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   const session = await getSession();
   if (!USE_DB || session?.isMock) {
+    if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
     const body = await request.json();
     const log = updateMockInteraction(body);
     if (!log) return NextResponse.json({ error: 'Activity not found' }, { status: 404 });
@@ -209,7 +212,7 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ ...log, createdByName: log.createdBy === user.id ? (user.displayName || user.id) : log.createdBy });
   } catch (error) {
     console.error('Failed to update interaction:', error);
-    return NextResponse.json({ error: 'Couldn’t update activity: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t update activity', error) }, { status: 500 });
   }
 }
 
@@ -218,6 +221,7 @@ export async function PUT(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const session = await getSession();
   if (!USE_DB || session?.isMock) {
+    if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
     const body = await request.json().catch(() => ({}));
     const log = deleteMockInteraction(Number(body.id));
     if (!log) return NextResponse.json({ error: 'Activity not found' }, { status: 404 });
@@ -275,6 +279,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ message: 'Deleted' });
   } catch (error) {
     console.error('Failed to delete interaction:', error);
-    return NextResponse.json({ error: 'Couldn’t delete activity: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t delete activity', error) }, { status: 500 });
   }
 }

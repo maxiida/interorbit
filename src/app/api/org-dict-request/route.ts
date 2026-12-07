@@ -1,5 +1,6 @@
 import { buildMockOrgDictRequests } from '@/lib/mock/orgRequests';
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { notifyHQUsers } from '@/lib/notify';
@@ -116,7 +117,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, data: req }, { status: 201 });
   } catch (error) {
     console.error('Failed to create office change request:', error);
-    return NextResponse.json({ error: 'Couldn’t create request: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t create request', error) }, { status: 500 });
   }
 }
 
@@ -154,6 +155,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(items);
   } catch (error) {
     console.error('Failed to list office change requests:', error);
-    return NextResponse.json({ error: 'Query failed: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Query failed', error) }, { status: 500 });
   }
 }

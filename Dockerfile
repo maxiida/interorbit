@@ -6,6 +6,8 @@ RUN apt-get update \
 
 FROM base AS deps
 COPY package.json package-lock.json ./
+# npm ci runs `prisma generate` (postinstall), which needs the schema
+COPY prisma/schema.prisma ./prisma/schema.prisma
 RUN npm ci
 
 FROM base AS builder
@@ -22,7 +24,9 @@ ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
 RUN groupadd --system --gid 1001 nodejs \
-  && useradd --system --uid 1001 --gid 1001 nextjs
+  && useradd --system --uid 1001 --gid 1001 nextjs \
+  && mkdir -p /app/tmp \
+  && chown nextjs:nodejs /app/tmp
 
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/prisma ./prisma

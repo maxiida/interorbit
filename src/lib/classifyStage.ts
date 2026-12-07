@@ -5,8 +5,8 @@ import { INSUFFICIENT_INFO_LABEL } from '@/server/ai/classification/service';
  *
  * Without adding a column, the existing columns distinguish three states:
  *   UNCLASSIFIED      one of the four classification fields is empty → never classified, or the AI gateway was down at the time
- *   INSUFFICIENT_INFO relationship category = "Insufficient Info" → classified, but the org/department/title info was not enough to decide
- *   CLASSIFIED        all four fields are filled and the category is not"Insufficient Info"
+ *   INSUFFICIENT_INFO relationship category = "Not Enough Info" → classified, but the org/department/title info was not enough to decide
+ *   CLASSIFIED        all four fields are filled and the category is not "Not Enough Info"
  *
  * "Technical failure" and "never run" look identical in the database and cannot be told apart (that would need a new column), but both
  * are handled the same way (wait for the reclassification job to rerun), so they share the UNCLASSIFIED stage without any practical impact.
@@ -28,7 +28,7 @@ export interface ClassifyStageInput {
 
 export function getClassifyStage(record: ClassifyStageInput): ClassifyStage {
   const stakeholderType = String(record.stakeholderType ?? '').trim();
-  // Check "Insufficient Info" first: these records also have an empty target list and would otherwise be counted as unclassified
+  // Check "Not Enough Info" first: these records also have an empty target list and would otherwise be counted as unclassified
   if (stakeholderType === INSUFFICIENT_INFO_LABEL) return 'INSUFFICIENT_INFO';
   const missing =
     !stakeholderType

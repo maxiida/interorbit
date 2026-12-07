@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { publicErrorMessage } from '@/lib/apiErrors'
 import prisma from '@/lib/prisma'
 import { buildPermissionFilter, getSession } from '@/lib/auth'
 import { USE_DB } from '@/lib/db'
@@ -123,6 +124,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(buildRelationshipInsights(records, targets, { groupBy: region ? 'office' : 'region', focus }))
   } catch (error) {
     console.error('Relationship dashboard failed to load:', error)
-    return NextResponse.json({ error: 'Relationship dashboard failed to load: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 })
+    return NextResponse.json({ error: publicErrorMessage('Relationship dashboard failed to load', error) }, { status: 500 })
   }
 }

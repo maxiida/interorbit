@@ -71,6 +71,12 @@ export async function saveAiSettings(
 ): Promise<void> {
   const existing = await prisma.appSetting.findUnique({ where: { key: SETTING_KEY } });
   const previous = existing ? (JSON.parse(existing.value) as Partial<StoredAiSettings>) : {};
+  // Keep the stored key only for the address it was entered for, so changing the URL cannot
+  // send the existing key to a different server.
+  const sameAddress = (previous.baseUrl || '').replace(/\/+$/, '') === input.baseUrl.replace(/\/+$/, '');
+  if (!input.apiKey && previous.apiKeyEncrypted && !sameAddress) {
+    throw new Error('Enter the API key again when you change the API base URL');
+  }
   const apiKeyEncrypted = input.apiKey ? encryptSecret(input.apiKey) : previous.apiKeyEncrypted || '';
   if (!apiKeyEncrypted) throw new Error('Enter an API Key');
 

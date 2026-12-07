@@ -98,6 +98,7 @@ const analyzeRecordClassification = classificationModule.analyzeRecordClassifica
   };
 }>;
 const DEFAULT_TARGET_OPTIONS: string[] = classificationModule.DEFAULT_TARGET_OPTIONS;
+const INSUFFICIENT_INFO_LABEL: string = classificationModule.INSUFFICIENT_INFO_LABEL;
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { runClassificationRules } = require('../src/server/ai/classification/rules');
@@ -480,8 +481,8 @@ async function main() {
             if (result.data.targetCategoryList) {
               const ruleConf: number = ruleResult?.confidence?.targetCategoryList ?? 0;
               const ruleTarget: string | null = ruleResult?.targetCategoryList ?? null;
-              const isStrongRule = ruleTarget && ruleTarget !== 'Insufficient Info' && ruleConf >= 0.7;
-              const isFallbackRule = ruleTarget && ruleTarget !== 'Insufficient Info' && ruleConf < 0.7 && ruleConf > 0;
+              const isStrongRule = ruleTarget && ruleTarget !== INSUFFICIENT_INFO_LABEL && ruleConf >= 0.7;
+              const isFallbackRule = ruleTarget && ruleTarget !== INSUFFICIENT_INFO_LABEL && ruleConf < 0.7 && ruleConf > 0;
               if (isStrongRule) {
                 dryRow.targetConfidence = 'HIGH';
                 dryRow.targetReviewHint = '';
@@ -496,8 +497,8 @@ async function main() {
               }
             }
 
-            // "Insufficient Info" does not take a key category dictionary slot, consistent with create/detail reclassification in the UI
-            const cat = result.data.targetCategoryList && result.data.targetCategoryList !== 'Insufficient Info'
+            // "Not Enough Info" does not take a key category dictionary slot, consistent with create/detail reclassification in the UI
+            const cat = result.data.targetCategoryList && result.data.targetCategoryList !== INSUFFICIENT_INFO_LABEL
               ? await prisma.targetCategory.findFirst({ where: { name: result.data.targetCategoryList, isActive: true }, select: { id: true } })
               : null;
             dryRow.finalTargetCategoryId = cat?.id ?? '';
@@ -536,7 +537,7 @@ async function main() {
             }
 
             if (!dryRun) {
-              // "Insufficient Info" = classification ran but there was not enough info; write stakeholderType as is, status unaffected.
+              // "Not Enough Info" = classification ran but there was not enough info; write stakeholderType as is, status unaffected.
               // This matches create/detail reclassification in the UI, so the same case ends the same way from every entry point.
               await prisma.prmRecord.update({
                 where: { id: record.id },

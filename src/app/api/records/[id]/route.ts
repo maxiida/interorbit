@@ -1,6 +1,7 @@
 import { relationshipColumnsFromInput, relationshipSourceFromRow } from '@/lib/relationshipPersist';
 import { performance } from 'node:perf_hooks';
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
 import prisma from '@/lib/prisma';
 import { getSession, buildPermissionFilter, buildRecordAccessFilter, isOwnHqRecord } from '@/lib/auth';
 import { USE_DB, dbUnavailable } from '@/lib/db';
@@ -151,13 +152,21 @@ async function classifyRecordForOverwrite(existing: any, body: Record<string, an
 }
 
 // GET /api/records/[id] ─────────────────────────────────────────────────────
+/** A positive integer id, or null for anything else (so a bad id is a 404, not a database error). */
+function parseRecordId(raw: string): number | null {
+  if (!/^\d{1,10}$/.test(raw)) return null;
+  const id = Number(raw);
+  return id > 0 && id <= 2_147_483_647 ? id : null;
+}
+
 export async function GET(
   _request: NextRequest,
-  { params }: { params: { id: string } },
+  { params }: { params: Promise<{ id: string }> },
 ) {
   const session = await getSession();
   if (!USE_DB || session?.isMock) {
-    const id = parseInt(params.id);
+    const id = parseRecordId((await params).id);
+    if (id == null) return NextResponse.json({ error: 'Record not found' }, { status: 404 });
     const record = findMockRecord(id);
     if (!record) return NextResponse.json({ error: 'Record not found' }, { status: 404 });
     const interactions = listMockInteractions(id);
@@ -168,7 +177,8 @@ export async function GET(
     const user = session;
     if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
 
-    const id = parseInt(params.id);
+    const id = parseRecordId((await params).id);
+    if (id == null) return NextResponse.json({ error: 'Record not found' }, { status: 404 });
     const record = await prisma.prmRecord.findUnique({
       where: { id },
       include: {
@@ -255,7 +265,7 @@ export async function GET(
     });
   } catch (error) {
     console.error('Failed to fetch record:', error);
-    return NextResponse.json({ error: 'Couldn’t fetch record: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t fetch record', error) }, { status: 500 });
   }
 }
 
@@ -265,11 +275,13 @@ export async function GET(
 // HQ can edit everything
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string } },
+  { params }: { params: Promise<{ id: string }> },
 ) {
   const session = await getSession();
   if (!USE_DB || session?.isMock) {
-    const id = parseInt(params.id);
+    if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
+    const id = parseRecordId((await params).id);
+    if (id == null) return NextResponse.json({ error: 'Record not found' }, { status: 404 });
     const body = await request.json();
     if (body._action === 'confirm_update') {
       const updated = updateMockRecord(id, { lastConfirmedAt: nowLocal().toISOString() });
@@ -313,7 +325,8 @@ export async function PUT(
     if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
 
     const body = await request.json();
-    const id = parseInt(params.id);
+    const id = parseRecordId((await params).id);
+    if (id == null) return NextResponse.json({ error: 'Record not found' }, { status: 404 });
 
     const existing = await prisma.prmRecord.findUnique({ where: { id } });
     if (!existing || existing.isDeleted) {
@@ -642,7 +655,7 @@ export async function PUT(
     return NextResponse.json({ ...record, _classify: classifyMeta });
   } catch (error) {
     console.error('Failed to update record:', error);
-    return NextResponse.json({ error: 'Couldn’t update record: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t update record', error) }, { status: 500 });
   }
 }
 
@@ -653,11 +666,13 @@ export async function PUT(
 // HQ can soft-delete directly
 export async function DELETE(
   _request: NextRequest,
-  { params }: { params: { id: string } },
+  { params }: { params: Promise<{ id: string }> },
 ) {
   const session = await getSession();
   if (!USE_DB || session?.isMock) {
-    const id = parseInt(params.id);
+    if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
+    const id = parseRecordId((await params).id);
+    if (id == null) return NextResponse.json({ error: 'Record not found' }, { status: 404 });
     const deleted = deleteMockRecord(id);
     if (!deleted) return NextResponse.json({ error: 'Record not found' }, { status: 404 });
     return NextResponse.json({ message: 'Deleted' });
@@ -667,7 +682,8 @@ export async function DELETE(
     const user = session;
     if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
 
-    const id = parseInt(params.id);
+    const id = parseRecordId((await params).id);
+    if (id == null) return NextResponse.json({ error: 'Record not found' }, { status: 404 });
     const existing = await prisma.prmRecord.findUnique({ where: { id } });
     if (!existing) {
       return NextResponse.json({ error: 'Record not found' }, { status: 404 });
@@ -737,6 +753,6 @@ export async function DELETE(
     return NextResponse.json({ message: 'Deleted' });
   } catch (error) {
     console.error('Failed to delete record:', error);
-    return NextResponse.json({ error: 'Couldn’t delete record: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t delete record', error) }, { status: 500 });
   }
 }

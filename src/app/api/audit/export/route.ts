@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
+import { csvCell } from '@/lib/csv';
 import prisma from '@/lib/prisma';
 import { FIELD_LABELS } from '@/lib/constants';
 import { getSession } from '@/lib/auth';
@@ -16,9 +18,7 @@ const RECORD_COLUMNS = [
   'latestInteractionFeedback', 'remark',
 ] as const;
 
-function esc(val: unknown) {
-  return `"${String(val ?? '').replace(/"/g, '""')}"`;
-}
+const esc = csvCell;
 
 // GET /api/audit/export?type=update|delete&region=...&status=...&keyword=...
 // HQ only: export the audit trail as CSV
@@ -208,6 +208,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error('Audit export failed:', error);
-    return NextResponse.json({ error: 'Couldn’t export: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t export', error) }, { status: 500 });
   }
 }

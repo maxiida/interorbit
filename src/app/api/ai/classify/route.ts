@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
+import { aiRateLimitedResponse, takeAiRequest } from '@/lib/aiRateLimit'
 import prisma from '@/lib/prisma'
 import { USE_DB, demoSessionForbidden } from '@/lib/db'
 import type { AiClassifyRequest } from '@/lib/ai/types'
@@ -28,6 +29,8 @@ export async function POST(request: NextRequest) {
   const user = await getSession()
   if (USE_DB && user?.isMock) return demoSessionForbidden()
   if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 })
+  const quota = takeAiRequest(user)
+  if (!quota.allowed) return aiRateLimitedResponse(quota.retryAfterSec)
 
   let body: Record<string, unknown> | null = null
   try {

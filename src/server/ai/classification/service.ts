@@ -183,6 +183,8 @@ const RELATION_TYPE_ALIAS_MAP: Record<string, string> = {
   'Experts': 'Associations & Experts',
   'Needs Manual Review': INSUFFICIENT_INFO_LABEL,
   'Unknown': INSUFFICIENT_INFO_LABEL,
+  // Older wording of the same answer
+  'Insufficient Info': INSUFFICIENT_INFO_LABEL,
 }
 
 export function normalizeRelationType(value?: string | null) {

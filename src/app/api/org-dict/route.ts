@@ -1,5 +1,6 @@
 import { REGION_LOCAL_OFFICES } from '@/lib/mock/constants';
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { USE_DB, dbUnavailable, demoSessionForbidden } from '@/lib/db';
@@ -51,7 +52,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(items);
   } catch (error) {
     console.error('Failed to query the org directory:', error);
-    return NextResponse.json({ error: 'Query failed: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Query failed', error) }, { status: 500 });
   }
 }
 
@@ -116,6 +117,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'This office already exists in the region' }, { status: 409 });
     }
     console.error('Failed to create the local office:', error);
-    return NextResponse.json({ error: 'Create failed: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Create failed', error) }, { status: 500 });
   }
 }

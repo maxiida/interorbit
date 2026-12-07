@@ -3,6 +3,7 @@ import { getDecisionBucket } from '@/lib/dashboard/utils';
 import { PRIORITY_OPTIONS } from '@/lib/constants';
 import { performance } from 'node:perf_hooks';
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
 import { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { getSession, buildPermissionFilter, buildHqPersonalFilter } from '@/lib/auth';
@@ -166,6 +167,18 @@ async function tryAutoClassify(
 }
 
 // GET /api/records - list records
+const MAX_PAGE_SIZE = 200;
+
+/** page >= 1 and 1 <= pageSize <= MAX_PAGE_SIZE; anything unparseable falls back to the defaults. */
+function readPaging(searchParams: URLSearchParams) {
+  const page = Number.parseInt(searchParams.get('page') || '', 10);
+  const pageSize = Number.parseInt(searchParams.get('pageSize') || '', 10);
+  return {
+    page: Number.isFinite(page) && page > 0 ? page : 1,
+    pageSize: Number.isFinite(pageSize) && pageSize > 0 ? Math.min(pageSize, MAX_PAGE_SIZE) : 30,
+  };
+}
+
 export async function GET(request: NextRequest) {
   const session = await getSession();
   if (!USE_DB || session?.isMock) {
@@ -192,8 +205,7 @@ export async function GET(request: NextRequest) {
     const focusFilter = searchParams.get('focus') || '';
     const keyOnly = searchParams.get('keyContacts') === '1';
     const overdueOnly = searchParams.get('overdue') === '1';
-    const page     = Math.max(1, parseInt(searchParams.get('page')     || '1'));
-    const pageSize = Math.max(1, parseInt(searchParams.get('pageSize') || '30'));
+    const { page, pageSize } = readPaging(searchParams);
 
     let data = filterByMockRole(listMockRecords().filter(r => !r.isDeleted), mockRole);
 
@@ -278,8 +290,7 @@ export async function GET(request: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
 
     const { searchParams } = new URL(request.url);
-    const page = parseInt(searchParams.get('page') || '1');
-    const pageSize = parseInt(searchParams.get('pageSize') || '30');
+    const { page, pageSize } = readPaging(searchParams);
     const skip = (page - 1) * pageSize;
     const keyword = searchParams.get('keyword') || '';
 
@@ -721,7 +732,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ data, total, page, pageSize, totalPages: Math.ceil(total / pageSize), strengthCounts });
   } catch (error) {
     console.error('Failed to fetch list:', error);
-    return NextResponse.json({ error: 'Couldn’t fetch list: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t fetch list', error) }, { status: 500 });
   }
 }
 
@@ -729,6 +740,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const session = await getSession();
   if (!USE_DB || session?.isMock) {
+    if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
     const mockRole = parseMockRole(request.cookies.get(MOCK_ROLE_COOKIE)?.value);
     const body = await request.json();
     return NextResponse.json(createMockRecord(body, mockRole), { status: 201 });
@@ -960,6 +972,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ...record, _classify: classifyMeta }, { status: 201 });
   } catch (error) {
     console.error('Failed to create record:', error);
-    return NextResponse.json({ error: 'Couldn’t create record: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t create record', error) }, { status: 500 });
   }
 }

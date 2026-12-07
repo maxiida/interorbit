@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { publicErrorMessage } from '@/lib/apiErrors'
 import { getSession } from '@/lib/auth'
 import {
   buildRegionDashboardData,
@@ -24,8 +25,12 @@ export async function GET(request: NextRequest) {
 
   try {
     const requestedRegion = request.nextUrl.searchParams.get('region') || ''
+    // Region admins only ever see their own region; one without a region sees none.
+    if (user.role !== 'HQ' && !user.effectiveRegion) {
+      return NextResponse.json({ error: 'Your account has no region' }, { status: 403 })
+    }
     const regionName = await resolveRegionDashboardName(
-      user.role === 'HQ' ? requestedRegion : user.effectiveRegion || requestedRegion,
+      user.role === 'HQ' ? requestedRegion : user.effectiveRegion,
     )
 
     const organizationYear = Number(request.nextUrl.searchParams.get('organizationYear'))
@@ -41,6 +46,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(data)
   } catch (error) {
     console.error('Region dashboard data failed to load:', error)
-    return NextResponse.json({ error: 'Region dashboard data failed to load: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 })
+    return NextResponse.json({ error: publicErrorMessage('Region dashboard data failed to load', error) }, { status: 500 })
   }
 }

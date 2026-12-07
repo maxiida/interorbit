@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { USE_DB, dbUnavailable, demoSessionForbidden } from '@/lib/db';
 import { nowLocal } from '@/lib/appTime';
 import { isRegionRole } from '@/lib/userRole';
 import { normalizeRegionName } from '@/lib/constants';
+import { transferRelationships } from '@/lib/recordTransfer';
 
 // POST /api/transfer-request
 //
@@ -26,8 +28,8 @@ export async function POST(request: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
 
     const body = await request.json();
-    const fromUserId = String(body.fromUserId);
-    const toUserId   = String(body.toUserId);
+    const fromUserId = String(body.fromUserId ?? '').trim();
+    const toUserId   = String(body.toUserId ?? '').trim();
     const reason     = String(body.reason || '');
     const direct     = Boolean(body.direct);
 
@@ -41,10 +43,13 @@ export async function POST(request: NextRequest) {
     // Check that the users exist
     const [fromUser, toUser] = await Promise.all([
       prisma.user.findUnique({ where: { id: fromUserId }, select: { id: true, region: true } }),
-      prisma.user.findUnique({ where: { id: toUserId },   select: { id: true, region: true } }),
+      prisma.user.findUnique({ where: { id: toUserId },   select: { id: true, region: true, isActive: true } }),
     ]);
     if (!fromUser || !toUser) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+    if (!toUser.isActive) {
+      return NextResponse.json({ error: 'The new owner’s account is deactivated; choose an active colleague' }, { status: 400 });
     }
 
     // ── LOCAL: can only request transfers of your own records ─────────────────────────────
@@ -71,23 +76,10 @@ export async function POST(request: NextRequest) {
       const region = normalizeRegionName(user.effectiveRegion);
 
       if (direct) {
-        // Direct transfer: count, then bulk update (owner field uses FIND_IN_SET + replace)
-        const affectedRecords = await prisma.$queryRaw<{ id: number }[]>`
-          SELECT id FROM prm_records
-          WHERE FIND_IN_SET(${fromUserId}, owner) > 0
-            AND region = ${region}
-            AND isDeleted = 0
-        `;
-        const count = affectedRecords.length;
-        if (count > 0) {
-          for (const r of affectedRecords) {
-            await prisma.$executeRaw`
-              UPDATE prm_records
-              SET owner = TRIM(BOTH ',' FROM REPLACE(CONCAT(',', owner, ','), CONCAT(',', ${fromUserId}, ','), CONCAT(',', ${toUserId}, ',')))
-              WHERE id = ${r.id}
-            `;
-          }
+        if (!region) {
+          return NextResponse.json({ error: 'Your account has no region, so it cannot transfer records' }, { status: 403 });
         }
+        const count = await transferRelationships(prisma, fromUserId, toUserId, region);
         await prisma.transferRequest.create({
           data: {
             fromUserId, toUserId, region, reason,
@@ -115,23 +107,11 @@ export async function POST(request: NextRequest) {
     }
 
     // ── HQ: global direct transfer ────────────────────────────────────────────────
-    const region = normalizeRegionName(String(body.region || ''));
-    const affectedRecords = await prisma.$queryRaw<{ id: number }[]>`
-      SELECT id FROM prm_records
-      WHERE FIND_IN_SET(${fromUserId}, owner) > 0
-        AND isDeleted = 0
-        ${region ? prisma.$queryRaw`AND region = ${region}` : prisma.$queryRaw``}
-    `;
-    const count = affectedRecords.length;
-    if (count > 0) {
-      for (const r of affectedRecords) {
-        await prisma.$executeRaw`
-          UPDATE prm_records
-          SET owner = TRIM(BOTH ',' FROM REPLACE(CONCAT(',', owner, ','), CONCAT(',', ${fromUserId}, ','), CONCAT(',', ${toUserId}, ',')))
-          WHERE id = ${r.id}
-        `;
-      }
+    if (user.role !== 'HQ') {
+      return NextResponse.json({ error: 'You do not have permission to transfer records' }, { status: 403 });
     }
+    const region = normalizeRegionName(String(body.region || ''));
+    const count = await transferRelationships(prisma, fromUserId, toUserId, region || undefined);
     await prisma.transferRequest.create({
       data: {
         fromUserId, toUserId,
@@ -148,7 +128,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: `Transfer complete: ${count} records transferred` });
   } catch (error) {
     console.error('Transfer request failed:', error);
-    return NextResponse.json({ error: 'Operation failed: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Operation failed', error) }, { status: 500 });
   }
 }
 
@@ -172,6 +152,6 @@ export async function GET() {
 
     return NextResponse.json(requests);
   } catch (error) {
-    return NextResponse.json({ error: 'Query failed: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Query failed', error) }, { status: 500 });
   }
 }

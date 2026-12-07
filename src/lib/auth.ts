@@ -11,6 +11,7 @@ import bcrypt from 'bcryptjs';
 import { resolveEntraIdentity } from './authIdentity';
 import { isRegionRole, normalizeRole } from './userRole';
 import { getRegionNameVariants, normalizeRegionName, HQ_REGION, isOwnHqRelation } from './constants';
+import { isPlaceholderSecret, readServerSecret, refusesPlaceholderSecrets } from './serverSecret';
 
 const BCRYPT_ROUNDS = 12;
 const LEGACY_SESSION_CACHE_TTL_MS = 15_000;
@@ -68,9 +69,7 @@ export function verifyPassword(
 const TOKEN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 function getTokenSecret(): string {
-  const secret = process.env.INTERORBIT_TOKEN_SECRET || process.env.NEXTAUTH_SECRET;
-  if (!secret) throw new Error('Missing INTERORBIT_TOKEN_SECRET or NEXTAUTH_SECRET');
-  return secret;
+  return readServerSecret(['INTERORBIT_TOKEN_SECRET', 'NEXTAUTH_SECRET']);
 }
 
 function signTokenPayload(userId: string, timestamp: string): string {
@@ -227,7 +226,7 @@ function writeCachedLegacySession(token: string, user: SessionUser) {
 }
 
 async function loadSession(): Promise<SessionUser | null> {
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const legacyToken = cookieStore.get('interorbit_token')?.value;
   const snapshotUser = parseSessionSnapshot(cookieStore.get(SESSION_SNAPSHOT_COOKIE)?.value);
 
@@ -268,55 +267,63 @@ async function loadSession(): Promise<SessionUser | null> {
   }
 
   // ── Azure AD SSO (NextAuth JWT) ─────────────────────────────────────────
-  try {
-    const nextAuth = await getServerSession(authOptions);
-    if (nextAuth?.user) {
-      const u = nextAuth.user as Record<string, any>;
+  // A placeholder NEXTAUTH_SECRET would let anyone sign a JWT for any email, so no SSO session is trusted then.
+  if (refusesPlaceholderSecrets() && isPlaceholderSecret(process.env.NEXTAUTH_SECRET)) {
+    console.error('NEXTAUTH_SECRET is still the example placeholder; SSO sessions are ignored until it is changed');
+  } else {
+    try {
+      const nextAuth = await getServerSession(authOptions);
+      if (nextAuth?.user) {
+        const u = nextAuth.user as Record<string, any>;
 
-      const identity = resolveEntraIdentity({
-        email: typeof u.email === 'string' ? u.email : null,
-        preferred_username: typeof u.username === 'string' ? u.username : null,
-      });
-      if (identity.raw || identity.account) {
-        if (USE_DB) {
-          const dbUser = await findActiveUserByEntraIdentity({
-            email: identity.raw,
-            preferred_username: identity.account,
-          }, {
-            id: true,
-            username: true,
-            displayName: true,
-            role: true,
-            region: true,
-            regionOverride: true,
-            localOffice: true,
-            currentOrgId: true,
-          });
-          if (!dbUser) return null;
-          return normalizeSessionUser({ ...dbUser, effectiveRegion: dbUser.regionOverride ?? dbUser.region });
-        }
-        // Offline mode (USE_DB=false): allow a synthetic session for local development
-        const offlineRegion = (u.region as string) ?? '';
-        const offlineOverride = (u.regionOverride as string | null | undefined) ?? null;
-        return normalizeSessionUser({
-          id: u.id || 'DEMO',
-          username: identity.account || '',
-          displayName: (u.displayName as string) || (u.name as string) || identity.account || '',
-          role:        normalizeRole(u.role as string),
-          region:      offlineRegion,
-          regionOverride: offlineOverride,
-          effectiveRegion: offlineOverride ?? offlineRegion,
-          localOffice: (u.localOffice as string) || '',
+        const identity = resolveEntraIdentity({
+          email: typeof u.email === 'string' ? u.email : null,
+          preferred_username: typeof u.username === 'string' ? u.username : null,
         });
+        if (identity.raw || identity.account) {
+          if (USE_DB) {
+            const dbUser = await findActiveUserByEntraIdentity({
+              email: identity.raw,
+              preferred_username: identity.account,
+            }, {
+              id: true,
+              username: true,
+              displayName: true,
+              role: true,
+              region: true,
+              regionOverride: true,
+              localOffice: true,
+              currentOrgId: true,
+            });
+            if (!dbUser) return null;
+            return normalizeSessionUser({ ...dbUser, effectiveRegion: dbUser.regionOverride ?? dbUser.region });
+          }
+          // Offline mode (USE_DB=false): allow a synthetic session for local development
+          const offlineRegion = (u.region as string) ?? '';
+          const offlineOverride = (u.regionOverride as string | null | undefined) ?? null;
+          return normalizeSessionUser({
+            id: u.id || 'DEMO',
+            username: identity.account || '',
+            displayName: (u.displayName as string) || (u.name as string) || identity.account || '',
+            role:        normalizeRole(u.role as string),
+            region:      offlineRegion,
+            regionOverride: offlineOverride,
+            effectiveRegion: offlineOverride ?? offlineRegion,
+            localOffice: (u.localOffice as string) || '',
+          });
+        }
       }
+    } catch (error) {
+      console.error('getSession next-auth lookup failed:', error);
     }
-  } catch (error) {
-    console.error('getSession next-auth lookup failed:', error);
   }
 
   // ── Demo session only accepts cookies with a valid signature; isMock=true makes endpoints return mock data only ──
-  const demo = parseDemoSession(cookieStore.get(DEMO_SESSION_COOKIE)?.value);
-  if (demo) return demo;
+  // Demo accounts exist only in demo mode, so a demo cookie means nothing once a database is in use.
+  if (!USE_DB) {
+    const demo = parseDemoSession(cookieStore.get(DEMO_SESSION_COOKIE)?.value);
+    if (demo) return demo;
+  }
 
   return null;
 }

@@ -4,6 +4,7 @@
 // Both requests run the same precheckImportRows(), so "rows the check says can be imported" and "rows actually imported" always match.
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
 import prisma from '@/lib/prisma';
 import { getSession, type SessionUser } from '@/lib/auth';
 import { USE_DB, dbUnavailable } from '@/lib/db';
@@ -851,6 +852,6 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('Import failed:', error);
-    return NextResponse.json({ error: 'Import failed: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Import failed', error) }, { status: 500 });
   }
 }

@@ -2,6 +2,7 @@
 // This API is kept as a fallback; the client no longer calls it.
 
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
 import prisma from '@/lib/prisma';
 import { getSession, buildPermissionFilter } from '@/lib/auth';
 import { USE_DB, dbUnavailable } from '@/lib/db';
@@ -224,6 +225,6 @@ export async function POST(request: NextRequest) {
     // INITIAL_IMPORT_TOOL_END
   } catch (error) {
     console.error('Bulk AI classification failed:', error);
-    return NextResponse.json({ error: 'Bulk AI classification failed: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Bulk AI classification failed', error) }, { status: 500 });
   }
 }

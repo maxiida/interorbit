@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
+import { aiRateLimitedResponse, takeAiRequest } from '@/lib/aiRateLimit'
 import { runDecisionAssist } from '@/server/ai/decision/runDecision'
 import type { AiDecisionAssistRequest, AiDecisionAssistResponse } from '@/lib/ai/types'
 import { nowLocal } from '@/lib/appTime'
@@ -19,6 +20,8 @@ function isValidRequest(value: unknown): value is AiDecisionAssistRequest {
 export async function POST(request: NextRequest) {
   const user = await getSession()
   if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 })
+  const quota = takeAiRequest(user)
+  if (!quota.allowed) return aiRateLimitedResponse(quota.retryAfterSec)
 
   // Every role gets decision support. What it can recommend is limited to the relationships the user can see:
   // runDecisionAssist applies buildPermissionFilter (HQ: all, Region: its region, Office: its own office's relationships).

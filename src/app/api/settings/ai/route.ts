@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isDatabaseError } from '@/lib/apiErrors';
 import { getSession } from '@/lib/auth';
 import { clearAiSettings, getAiSettings, isAiSettingsEditable, saveAiSettings } from '@/server/settings/aiSettings';
 import { maskSecret } from '@/server/settings/secretBox';
@@ -60,6 +61,10 @@ export async function PUT(request: NextRequest) {
   try {
     await saveAiSettings({ baseUrl, model, apiKey: apiKey || undefined }, user.id);
   } catch (err) {
+    if (isDatabaseError(err)) {
+      console.error('Failed to save AI settings:', err);
+      return NextResponse.json({ error: 'Couldn’t save' }, { status: 500 });
+    }
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Couldn’t save' }, { status: 400 });
   }
   return NextResponse.json({ ok: true });

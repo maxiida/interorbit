@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { USE_DB, dbUnavailable, demoSessionForbidden } from '@/lib/db';
@@ -68,7 +69,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'An org with the same name already exists in this region' }, { status: 409 });
     }
     console.error('Failed to edit level-2 org:', error);
-    return NextResponse.json({ error: 'Couldn’t save changes: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t save changes', error) }, { status: 500 });
   }
 }
 
@@ -111,6 +112,6 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     return NextResponse.json(updated);
   } catch (error) {
     console.error('Failed to deactivate level-2 org:', error);
-    return NextResponse.json({ error: 'Deactivation failed: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Deactivation failed', error) }, { status: 500 });
   }
 }

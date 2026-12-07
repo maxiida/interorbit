@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { publicErrorMessage } from '@/lib/apiErrors'
 import { getSession } from '@/lib/auth'
 import { canAccessHQDashboard } from '@/lib/dashboard/access'
 import { buildHQDashboardData } from '@/lib/dashboard/hqDashboard'
@@ -23,6 +24,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(data)
   } catch (error) {
     console.error('HQ dashboard data failed to load:', error)
-    return NextResponse.json({ error: 'HQ dashboard data failed to load: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 })
+    return NextResponse.json({ error: publicErrorMessage('HQ dashboard data failed to load', error) }, { status: 500 })
   }
 }

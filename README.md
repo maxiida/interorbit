@@ -253,7 +253,7 @@ A MySQL advisory lock (`GET_LOCK`, on a dedicated single-connection Prisma clien
 
 | Layer | Technology |
 |---|---|
-| App | Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS |
+| App | Next.js 15 (App Router), React, TypeScript, Tailwind CSS |
 | Server | Next.js route handlers, server-side modules, `node-cron` jobs started from `instrumentation.ts` |
 | Data | MySQL, Prisma ORM 5 |
 | Auth | NextAuth (Azure AD), local accounts with bcrypt, role- and row-level permissions |

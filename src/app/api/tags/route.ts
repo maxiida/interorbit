@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { USE_DB, dbUnavailable, demoSessionForbidden } from '@/lib/db';
@@ -17,7 +18,7 @@ export async function GET() {
     });
     return NextResponse.json(tags);
   } catch (error) {
-    return NextResponse.json({ error: 'Couldn’t load tags: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t load tags', error) }, { status: 500 });
   }
 }
 
@@ -37,7 +38,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(tag, { status: 201 });
   } catch (error: any) {
     if (error?.code === 'P2002') return NextResponse.json({ error: 'Tag already exists' }, { status: 400 });
-    return NextResponse.json({ error: 'Couldn’t create tag: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t create tag', error) }, { status: 500 });
   }
 }
 
@@ -57,7 +58,7 @@ export async function PUT(request: NextRequest) {
     });
     return NextResponse.json(tag);
   } catch (error) {
-    return NextResponse.json({ error: 'Couldn’t update tag: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t update tag', error) }, { status: 500 });
   }
 }
 
@@ -75,6 +76,6 @@ export async function DELETE(request: NextRequest) {
     await prisma.tag.delete({ where: { id } });
     return NextResponse.json({ message: 'Deleted' });
   } catch (error) {
-    return NextResponse.json({ error: 'Couldn’t delete tag: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t delete tag', error) }, { status: 500 });
   }
 }

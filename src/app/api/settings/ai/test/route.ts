@@ -21,10 +21,11 @@ export async function POST(request: NextRequest) {
   const canTestDraft = isAiSettingsEditable() && !user.isMock && Boolean(draftBaseUrl && draftModel);
   if (!canTestDraft) return NextResponse.json(await pingAi());
 
+  // The saved key (from the database or the environment) is only ever sent to the address it was saved for;
+  // otherwise anyone who can open this form could point a draft URL at their own server and read the key.
   const saved = await getAiSettings();
-  return NextResponse.json(await pingAi({
-    baseUrl: draftBaseUrl,
-    model: draftModel,
-    apiKey: draftKey || saved.apiKey,
-  }));
+  const sameAddress = Boolean(saved.baseUrl) && saved.baseUrl.replace(/\/+$/, '') === draftBaseUrl;
+  const apiKey = draftKey || (sameAddress ? saved.apiKey : '');
+  if (!apiKey) return NextResponse.json({ ok: false, error: 'Enter the API key for this address' });
+  return NextResponse.json(await pingAi({ baseUrl: draftBaseUrl, model: draftModel, apiKey }));
 }

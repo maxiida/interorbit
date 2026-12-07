@@ -1,5 +1,6 @@
 import { buildMockOrgDictRequests } from '@/lib/mock/orgRequests';
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { USE_DB } from '@/lib/db';
@@ -125,6 +126,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error('Failed to load approval list:', error);
-    return NextResponse.json({ error: 'Couldn’t load approval list: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Couldn’t load approval list', error) }, { status: 500 });
   }
 }

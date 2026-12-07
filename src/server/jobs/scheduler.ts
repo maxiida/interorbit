@@ -1,12 +1,10 @@
 import { PrismaClient } from '@prisma/client';
 import cron from 'node-cron';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-import { spawn } from 'node:child_process';
 import prisma from '@/lib/prisma';
 import { syncLocalUsersFromMdm } from './syncUsers';
 import { runSyncMdmOrganizations, runSyncOrgRegionMappings } from './syncOrgs';
 import type { JobStats } from './types';
+import { runDailyClassifyBackfill, type DailyClassifySummary } from './dailyClassify';
 import { APP_TIME_ZONE, nowLocal } from '@/lib/appTime';
 
 const LOCK_NAME = 'interorbit_daily_sync';
@@ -257,20 +255,15 @@ export async function runDailySync(): Promise<void> {
 
 async function runDailyClassify(): Promise<void> {
   const startedAt = Date.now();
-  const projectRoot = path.resolve(process.cwd());
   console.log('[Scheduler] Starting daily classification backfill');
 
-  // Run the script as a child process; --notify=none so the script does not send its own notification (the scheduler sends one)
-  const { exitCode, output } = await new Promise<{ exitCode: number; output: string }>((resolve) => {
-    const child = spawn('npx', ['tsx', 'scripts/daily-classify.ts', '--notify=none'], {
-      cwd: projectRoot,
-      env: { ...process.env },
-    });
-    let buf = '';
-    child.stdout.on('data', (d: Buffer) => { buf += d.toString(); });
-    child.stderr.on('data', (d: Buffer) => { buf += d.toString(); });
-    child.on('close', (code) => resolve({ exitCode: code ?? 1, output: buf }));
-  });
+  let summary: DailyClassifySummary | null = null;
+  let failure = '';
+  try {
+    summary = await runDailyClassifyBackfill();
+  } catch (error) {
+    failure = error instanceof Error ? error.message : String(error);
+  }
 
   const elapsed = Math.ceil((Date.now() - startedAt) / 1000);
   const elapsedStr = elapsed >= 60 ? `${Math.floor(elapsed / 60)}m${elapsed % 60}s` : `${elapsed}s`;
@@ -278,39 +271,20 @@ async function runDailyClassify(): Promise<void> {
   const dateStr = now.toLocaleDateString('en-US', { timeZone: APP_TIME_ZONE });
   const timeStr = now.toLocaleTimeString('en-US', { timeZone: APP_TIME_ZONE, hour: '2-digit', minute: '2-digit' });
 
-  // Read the latest summary.json
-  let summary: Record<string, unknown> | null = null;
-  try {
-    const reportsDir = path.join(projectRoot, 'tmp', 'daily-classify-reports');
-    if (fs.existsSync(reportsDir)) {
-      const latest = fs.readdirSync(reportsDir)
-        .filter((d) => d.startsWith('daily-classify-'))
-        .sort()
-        .reverse()[0];
-      if (latest) {
-        const p = path.join(reportsDir, latest, 'summary.json');
-        if (fs.existsSync(p)) summary = JSON.parse(fs.readFileSync(p, 'utf-8'));
-      }
-    }
-  } catch { /* noop */ }
-
   const lines: string[] = [];
 
-  if (exitCode !== 0) {
+  if (!summary) {
     lines.push(`## Interorbit daily classification backfill — ${dateStr}`);
     lines.push('');
-    lines.push(`> ❌ Script exited unexpectedly (exit ${exitCode}) | ${timeStr} | Time ${elapsedStr}`);
+    lines.push(`> ❌ The run stopped with an error | ${timeStr} | Time ${elapsedStr}`);
     lines.push('');
-    lines.push(`Error output (last 500 characters):\n\`\`\`\n${output.slice(-500)}\n\`\`\``);
-    await sendWechatNotification('[Interorbit daily classification] ❌ Script exited unexpectedly', lines.join('\n'));
-    console.error('[Scheduler] Daily classification backfill exited unexpectedly,exit code:', exitCode);
+    lines.push(`Error (last 500 characters):\n\`\`\`\n${failure.slice(-500)}\n\`\`\``);
+    await sendWechatNotification('[Interorbit daily classification] ❌ The run stopped with an error', lines.join('\n'));
+    console.error('[Scheduler] Daily classification backfill failed:', failure);
     return;
   }
 
-  const totalPending = (summary?.totalPending as number) ?? 0;
-  const totalClassified = (summary?.totalClassified as number) ?? 0;
-  const totalFailed = (summary?.totalFailed as number) ?? 0;
-  const perRegion = (summary?.perRegion as Array<Record<string, unknown>>) ?? [];
+  const { totalPending, totalClassified, totalFailed, perRegion } = summary;
 
   lines.push(`## Interorbit daily classification backfill — ${dateStr}`);
   lines.push('');
@@ -328,12 +302,17 @@ async function runDailyClassify(): Promise<void> {
   lines.push(`**Pending: ${totalPending} | Processed: ${totalClassified} | Failed: ${totalFailed}**`);
   lines.push('');
 
-  const activeRegion = perRegion.filter((r) => (r.pending as number) > 0);
+  if (summary.deferred > 0) {
+    lines.push(`${summary.deferred} more are left for the next run.`);
+    lines.push('');
+  }
+
+  const activeRegion = perRegion.filter((r) => r.pending > 0);
   if (activeRegion.length > 0) {
     lines.push('| Region | Pending | Succeeded | Failed | Rules | AI |');
     lines.push('|------|--------|------|------|------|-----|');
     for (const r of activeRegion) {
-      const failMark = (r.failed as number) > 0 ? ' ❌' : '';
+      const failMark = r.failed > 0 ? ' ❌' : '';
       lines.push(`| ${r.region} | ${r.pending} | ${r.classified} | ${r.failed}${failMark} | ${r.ruleHit} | ${r.aiCalled} |`);
     }
   }

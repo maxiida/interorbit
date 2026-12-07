@@ -1,4 +1,4 @@
-// The relationship model (docs/relationship-model.md v4.1): Type, Level, Relationship strength, Stance, Focus areas.
+// The relationship model: Type, Level, Relationship strength, Stance, Focus areas.
 // Every label used in lists and cards is a short name of 12 characters or fewer; the full name goes in tooltips,
 // filters and detail views. Records stored with the older fields are mapped on read (see the legacy helpers below),
 // so pages can switch to this model before any data migration.

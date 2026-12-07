@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { getSession } from '@/lib/auth'
+import { aiRateLimitedResponse, takeAiRequest } from '@/lib/aiRateLimit'
 import { USE_DB } from '@/lib/db'
 import prisma from '@/lib/prisma'
 import { buildHQDashboardData } from '@/lib/dashboard/hqDashboard'
@@ -17,6 +18,8 @@ import type { SessionUser } from '@/lib/auth'
 export const dynamic = 'force-dynamic'
 
 const MAX_MESSAGE_LENGTH = 500
+// Earlier turns come back from the client, so each one is capped too (answers run longer than questions).
+const MAX_CONTEXT_MESSAGE_LENGTH = 4000
 const MAX_CONTEXT_MESSAGES = 10
 const RECORDS_LIMIT = 10
 
@@ -1354,6 +1357,8 @@ export async function POST(request: NextRequest) {
       headers: { 'Content-Type': 'application/json' },
     })
   }
+  const quota = takeAiRequest(user)
+  if (!quota.allowed) return aiRateLimitedResponse(quota.retryAfterSec)
 
   let body: { message?: string; context?: ChatMessage[]; sessionId?: string; prevTurn?: unknown }
   try {
@@ -1383,6 +1388,7 @@ export async function POST(request: NextRequest) {
             typeof m.content === 'string',
         )
         .slice(-MAX_CONTEXT_MESSAGES)
+        .map((m): ChatMessage => ({ role: m.role, content: m.content.slice(0, MAX_CONTEXT_MESSAGE_LENGTH) }))
     : []
 
   const prevTurn = parsePrevTurn(body.prevTurn)

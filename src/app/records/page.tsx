@@ -23,6 +23,7 @@ import { FocusTags, LastContact, LevelText, RecordIssueFlag, StanceDot, Strength
 import { CONTACT_LEVELS, FOCUS_AREAS, RELATIONSHIP_STRENGTHS, RELATIONSHIP_TYPES, STRENGTH_COLORS, TYPE_GROUPS } from '@/lib/relationshipModel';
 import { usePreferences, RECORDS_PAGE_SIZES, type RecordsPageSize } from '@/lib/preferences';
 import Pager from '@/components/Pager';
+import { csvCell } from '@/lib/csv';
 import {
   REGION_OPTIONS,
   isOwnHqRelation,
@@ -760,10 +761,7 @@ export default function RecordsPage() {
       'Old stakeholder type', 'New stakeholder type', 'Old segment', 'New segment',
       'Old government level', 'New government level', 'Old seniority', 'New seniority',
     ];
-    const escape = (value: unknown) => {
-      const text = String(value ?? '');
-      return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-    };
+    const escape = csvCell;
     const lines = [headers.join(',')];
     for (const item of rows) {
       const edit = classifyEdits[item.recordId];

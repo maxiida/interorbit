@@ -1,6 +1,6 @@
 import type { AiClassifyRequest } from '@/lib/ai/types'
 
-export const RELATION_TYPE_OPTIONS = ['Government Agencies', 'Media & KOLs', 'Associations & Experts', 'Other', 'Insufficient Info'] as const
+export const RELATION_TYPE_OPTIONS = ['Government Agencies', 'Media & KOLs', 'Associations & Experts', 'Other', 'Not Enough Info'] as const
 
 export const ADMIN_LEVEL_OPTIONS = [
   'Federal',
@@ -32,7 +32,7 @@ const JUDGMENT_GUIDE = [
   '  · Media & KOLs: newspapers, TV and radio stations, news sites, magazines, podcasts, creators, influencers, bloggers, KOLs',
   '  · Associations & Experts: trade associations, societies, chambers of commerce, foundations, coalitions, experts, professors, researchers',
   '  · Other: clearly outside the stakeholder taxonomy (ordinary businesses, hotel managers, anyone who is not government, media, an association, an expert or a creator)',
-  '  · Insufficient Info: may belong to the taxonomy, but the information is thin, unclear, or the rules and AI disagree; output "Insufficient Info" for manual review. Uncertainty is not a data problem',
+  '  · Not Enough Info: may belong to the taxonomy, but the information is thin, unclear, or the rules and AI disagree; output "Not Enough Info" for manual review. Uncertainty is not a data problem',
   'Government level has 5 values:',
   '  · Federal: federal agencies, Congress, national media headquarters',
   '  · State: state agencies, the governor\'s office, state legislature, statewide media and associations',
@@ -70,7 +70,7 @@ const JUDGMENT_GUIDE = [
   '  · Industry Experts: recognized experts, professors, researchers, advisors',
   '  For a government body not listed, pick the closest category and say "closest match" in reason',
   '  ⚠️ Neighborhood councils and community boards are Government Agencies, with category "Community & Neighborhood Organizations"',
-  '  ⚠️ Platform companies (TikTok, YouTube, Instagram and similar) are not specific creators; if it is unclear whether this is a platform partnership, a media resource or a business relationship, output stakeholder type "Insufficient Info", targetCandidates [], and classificationStatus "SUCCESS"',
+  '  ⚠️ Platform companies (TikTok, YouTube, Instagram and similar) are not specific creators; if it is unclear whether this is a platform partnership, a media resource or a business relationship, output stakeholder type "Not Enough Info", targetCandidates [], and classificationStatus "SUCCESS"',
   'Only output classificationStatus "AI_INFO_ANOMALY" for garbage, test data, or input that cannot form a real relationship. Thin information, low confidence, a missing category or a need for manual review are not anomalies',
 ] as const
 
@@ -93,14 +93,14 @@ export function buildClassificationPrompt({
   return `${PROMPT_ROLE}
 
 Output rules:
-- relationCandidates: choose only from ${JSON.stringify(RELATION_TYPE_OPTIONS)}, ordered by confidence; return ["Other"] when clearly outside the taxonomy and ["Insufficient Info"] when you cannot decide; never leave it empty
+- relationCandidates: choose only from ${JSON.stringify(RELATION_TYPE_OPTIONS)}, ordered by confidence; return ["Other"] when clearly outside the taxonomy and ["Not Enough Info"] when you cannot decide; never leave it empty
 - targetCandidates: choose only from ${JSON.stringify(targetOptions)}, ordered by confidence; pick the closest category even without a perfect match; if the stakeholder type is "Other", return ["Other"]; return [] only when the information is severely lacking or contradictory. Ordinary uncertainty is not a reason to return [] — pick the closest one
   For Media & KOLs, use adminLevelHint: Federal → "National Media ≥3"; State → "State & Regional Media ≥3"; County, City or Town & Local → "Local Media ≥3"; individual creators → "Creators & KOLs ≥3"; business outlets → "Business Media ≥2"
 - adminLevelHint: choose only from ${JSON.stringify(ADMIN_LEVEL_OPTIONS)}
 - titleLevelHint: choose only from ${JSON.stringify(TITLE_LEVEL_OPTIONS)}
 - classificationStatus: default "SUCCESS"; "AI_INFO_ANOMALY" only for garbage, test data or input that cannot form a real relationship
 - Never output values outside these lists
-- Prefer "Insufficient Info" over guessing; do not output "AI_INFO_ANOMALY" because of low confidence, a missing category or a need for manual review
+- Prefer "Not Enough Info" over guessing; do not output "AI_INFO_ANOMALY" because of low confidence, a missing category or a need for manual review
 
 Guidelines:
 ${JUDGMENT_GUIDE.map((line) => `- ${line}`).join('\n')}

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publicErrorMessage } from '@/lib/apiErrors';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { notifyUser } from '@/lib/notify';
@@ -14,6 +15,7 @@ import { reevaluateFormerDuplicateGroup } from '@/lib/relationStatus';
 export async function POST(request: NextRequest) {
   const session = await getSession();
   if (!USE_DB || session?.isMock) {
+    if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
     const mockRole = parseMockRole(request.cookies.get(MOCK_ROLE_COOKIE)?.value);
     if (mockRole !== 'REGION') return NextResponse.json({ error: 'Switch to the region view to approve' }, { status: 403 });
     const body = await request.json();
@@ -112,6 +114,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, data: updated });
   } catch (error) {
     console.error('Failed to approve delete request:', error);
-    return NextResponse.json({ error: 'Approval failed: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 });
+    return NextResponse.json({ error: publicErrorMessage('Approval failed', error) }, { status: 500 });
   }
 }

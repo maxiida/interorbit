@@ -39,9 +39,48 @@ type Store = {
   nextRecordId: number;
   nextInteractionId: number;
   nextRequestId: number;
+  /** Sizes right after seeding, to tell how much visitors have added since. */
+  seededRecords?: number;
+  seededInteractions?: number;
 };
 
 const globalStore = globalThis as typeof globalThis & { __interorbitMockStoreV7?: Store };
+
+// The public demo keeps everything in memory. Visitor input is clipped, and once visitors have added a lot the
+// store is rebuilt from the seed, so nobody can grow it until the process runs out of memory.
+const MAX_DEMO_TEXT = 4000;
+const MAX_DEMO_LIST = 50;
+const MAX_DEMO_KEYS = 100;
+const MAX_ADDED_RECORDS = 1000;
+const MAX_ADDED_INTERACTIONS = 5000;
+const MAX_DEMO_REQUESTS = 2000;
+
+function clipDemoInput<T>(value: T, depth = 0): T {
+  if (typeof value === 'string') return (value.length > MAX_DEMO_TEXT ? value.slice(0, MAX_DEMO_TEXT) : value) as T;
+  if (value === null || typeof value !== 'object') return value;
+  if (depth >= 4) return (Array.isArray(value) ? [] : {}) as T;
+  if (Array.isArray(value)) return value.slice(0, MAX_DEMO_LIST).map((item) => clipDemoInput(item, depth + 1)) as T;
+  const out: Record<string, unknown> = {};
+  Object.entries(value as Record<string, unknown>).slice(0, MAX_DEMO_KEYS).forEach(([key, item]) => {
+    out[key] = clipDemoInput(item, depth + 1);
+  });
+  return out as T;
+}
+
+function resetDemoStoreIfOversized() {
+  const store = globalStore.__interorbitMockStoreV7;
+  if (!store) return;
+  const addedRecords = store.records.length - (store.seededRecords ?? store.records.length);
+  const addedInteractions = store.interactions.length - (store.seededInteractions ?? store.interactions.length);
+  if (
+    addedRecords >= MAX_ADDED_RECORDS
+    || addedInteractions >= MAX_ADDED_INTERACTIONS
+    || store.updateRequests.length >= MAX_DEMO_REQUESTS
+    || store.deleteRequests.length >= MAX_DEMO_REQUESTS
+  ) {
+    delete globalStore.__interorbitMockStoreV7; // getStore() seeds a fresh one
+  }
+}
 
 function cloneRecord(record: MockPrmRecord): MockPrmRecord {
   return { ...record, tags: normalizeMockTagNames(record.tags) };
@@ -162,6 +201,8 @@ function getStore(): Store {
   if (!store.approvalsSeeded) {
     store.approvalsSeeded = true;
     seedApprovals(store);
+    store.seededRecords = store.records.length;
+    store.seededInteractions = store.interactions.length;
   }
   return store;
 }
@@ -191,7 +232,9 @@ export function listMockInteractions(recordId: number) {
     .sort((left, right) => right.date.localeCompare(left.date) || right.createdAt.localeCompare(left.createdAt));
 }
 
-export function createMockRecord(body: Record<string, any>, mockRole: MockRole) {
+export function createMockRecord(rawBody: Record<string, any>, mockRole: MockRole) {
+  resetDemoStoreIfOversized();
+  const body = clipDemoInput(rawBody || {});
   const store = getStore();
   const now = new Date().toISOString();
   const region = mockRole === 'HQ'
@@ -274,7 +317,8 @@ function applyRelationshipChanges(record: MockPrmRecord, changes: Record<string,
   }
 }
 
-export function updateMockRecord(id: number, changes: Record<string, any>, editor?: string) {
+export function updateMockRecord(id: number, rawChanges: Record<string, any>, editor?: string) {
+  const changes = clipDemoInput(rawChanges || {});
   const record = findMockRecord(id);
   if (!record || record.isDeleted) return null;
   applyRelationshipChanges(record, changes, editor);
@@ -303,7 +347,9 @@ export function deleteMockRecord(id: number) {
   return record;
 }
 
-export function createMockInteraction(body: Record<string, any>, createdBy = MOCK_SIM_USER) {
+export function createMockInteraction(rawBody: Record<string, any>, createdBy = MOCK_SIM_USER) {
+  resetDemoStoreIfOversized();
+  const body = clipDemoInput(rawBody || {});
   const store = getStore();
   const record = findMockRecord(Number(body.recordId));
   if (!record || record.isDeleted) return null;
@@ -329,7 +375,8 @@ export function createMockInteraction(body: Record<string, any>, createdBy = MOC
   return log;
 }
 
-export function updateMockInteraction(body: Record<string, any>) {
+export function updateMockInteraction(rawBody: Record<string, any>) {
+  const body = clipDemoInput(rawBody || {});
   const store = getStore();
   const log = store.interactions.find(item => item.id === Number(body.id));
   if (!log) return null;
@@ -374,7 +421,10 @@ function recordSnapshot(record: MockPrmRecord) {
   return { id, orgName, contactName, contactTitle, department, city, region, stakeholderType, adminLevel, targetCategoryList, priority, maintainer, filler, maintainerOrg, remark, contactInfo, isDeleted };
 }
 
-export function createMockUpdateRequest(recordId: number, changes: Record<string, string>, reason = '') {
+export function createMockUpdateRequest(recordId: number, rawChanges: Record<string, string>, rawReason = '') {
+  resetDemoStoreIfOversized();
+  const changes = clipDemoInput(rawChanges || {});
+  const reason = clipDemoInput(rawReason);
   const store = getStore();
   const record = findMockRecord(recordId);
   if (!record || record.isDeleted) return null;
@@ -397,7 +447,9 @@ export function createMockUpdateRequest(recordId: number, changes: Record<string
   return req;
 }
 
-export function createMockDeleteRequest(recordId: number, reason = '') {
+export function createMockDeleteRequest(recordId: number, rawReason = '') {
+  resetDemoStoreIfOversized();
+  const reason = clipDemoInput(rawReason);
   const store = getStore();
   const record = findMockRecord(recordId);
   if (!record || record.isDeleted) return null;
@@ -438,7 +490,7 @@ export function approveMockRequest(type: 'update' | 'delete', requestId: number,
   if (!req || req.status !== 'pending') return null;
   req.status = action === 'approve' ? 'approved' : 'rejected';
   req.approvedAt = new Date().toISOString();
-  req.decisionComment = decisionComment;
+  req.decisionComment = clipDemoInput(decisionComment);
   req.approvedBy = { id: 1, displayName: MOCK_REGION_ADMIN.displayName };
   if (action === 'approve') {
     if (type === 'update' && 'changes' in req) updateMockRecord(req.recordId, req.changes);

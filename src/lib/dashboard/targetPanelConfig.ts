@@ -55,7 +55,8 @@ function normalizeTargetName(name: string) {
 }
 
 export function isInsufficientTargetName(name?: string | null) {
-  return normalizeTargetName(name || '') === 'Insufficient Info'
+  const normalized = normalizeTargetName(name || '')
+  return normalized === 'Insufficient Info' || normalized === 'Not Enough Info'
 }
 
 export function isOtherTargetName(name?: string | null) {

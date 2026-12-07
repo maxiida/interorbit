@@ -7,9 +7,7 @@ const nextConfig = {
     // Only an explicit USE_DB=false counts as the demo; an unset value in production must not.
     NEXT_PUBLIC_DEMO_MODE: String((process.env.USE_DB || '').trim().toLowerCase() === 'false'),
   },
-  experimental: {
-    serverComponentsExternalPackages: ['@prisma/client'],
-  },
+  serverExternalPackages: ['@prisma/client'],
   webpack: (config, { dev }) => {
     if (dev && config.cache && typeof config.cache === 'object') {
       config.cache.maxMemoryGenerations = 1;

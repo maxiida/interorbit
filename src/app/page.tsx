@@ -19,7 +19,7 @@ export default async function HomePage() {
 
   // ── mock mode OR demo account: the mock_role cookie decides the dashboard ──
   if (!USE_DB || user.isMock) {
-    const cookieStore = cookies()
+    const cookieStore = await cookies()
     const rawRole = cookieStore.get(MOCK_ROLE_COOKIE)?.value
     const mockRole: MockRole = (rawRole && MOCK_ROLES.includes(rawRole as MockRole))
       ? rawRole as MockRole

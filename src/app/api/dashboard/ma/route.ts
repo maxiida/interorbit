@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { publicErrorMessage } from '@/lib/apiErrors'
 import { getSession } from '@/lib/auth'
 import { buildMADashboardData } from '@/lib/dashboard/maDashboard'
 import { USE_DB } from '@/lib/db'
@@ -19,6 +20,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(data)
   } catch (error) {
     console.error('MA workspace data failed to load:', error)
-    return NextResponse.json({ error: 'MA workspace data failed to load: ' + (error instanceof Error ? error.message : String(error)) }, { status: 500 })
+    return NextResponse.json({ error: publicErrorMessage('MA workspace data failed to load', error) }, { status: 500 })
   }
 }

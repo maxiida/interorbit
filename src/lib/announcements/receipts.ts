@@ -48,9 +48,14 @@ function mem(): Mem {
 
 const iso = (d: Date) => d.toISOString();
 
+// The demo keeps receipts in memory, so they are capped rather than allowed to grow without limit.
+const MAX_DEMO_READS = 5000;
+const MAX_DEMO_REPLIES = 500;
+
 export async function markRead(db: boolean, announcementId: number, userId: string, region: string) {
   if (!db) {
     const m = mem();
+    if (m.reads.length >= MAX_DEMO_READS) return;
     if (!m.reads.some((r) => r.announcementId === announcementId && r.userId === userId)) m.reads.push({ announcementId, userId, region });
     return;
   }
@@ -66,6 +71,7 @@ export async function addReply(db: boolean, input: { announcementId: number; use
   if (!db) {
     const m = mem();
     m.replies.unshift({ id: m.nextId++, announcementId: input.announcementId, userName: input.userName, region: input.region, content: input.content, isHandled: false, answer: '', createdAt: new Date().toISOString() });
+    if (m.replies.length > MAX_DEMO_REPLIES) m.replies.length = MAX_DEMO_REPLIES;
     return;
   }
   // @ts-ignore
