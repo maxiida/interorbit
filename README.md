@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="https://interorbit.vercel.app">Live demo</a> ·
   <a href="#features">Features</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#how-it-works">How it works</a> ·
@@ -12,35 +13,21 @@
 
 # Interorbit
 
-Interorbit is an open-source platform for companies that run on outside relationships: partners, media, investors, associations and experts.
+**An AI-powered enterprise platform for managing business relationships.**
 
-In most companies those relationships live in people's phones, inboxes and spreadsheets. HQ can't see them, offices don't share them, and when someone leaves, the relationship leaves too. Interorbit turns them into **one shared record** for HQ, every region and every local office. Each team sees its own part, every change goes through **approval**, and an AI advisor named **Orbit®** tells you **who to call** when something happens.
+Companies depend on people outside them: partners, media, investors, associations and experts. Those relationships usually live in people's phones, inboxes and spreadsheets. HQ can't see them, offices don't share them, and when someone leaves, the relationship leaves too.
 
-It runs on your own servers with MySQL, and a demo mode with mock data lets you look around before you set one up.
+Interorbit turns them into **one shared record** for HQ, every region and every local office. Each team sees exactly its part, every change goes through **approval**, and gaps show up before they matter. When something happens, an AI advisor named **Orbit®** helps you decide who to call.
+
+**In production, not just a demo.** Interorbit runs at a Hong Kong–listed company in China that leads its industry. This repository is the open-source edition of that system.
+
+Self-host it on MySQL, or [try the live demo](https://interorbit.vercel.app) first.
 
 ## Features
 
 <img src="docs/images/feature-overview.jpg" alt="Every relationship. One shared record." width="100%">
 
-One record of everyone your company knows, shared by HQ, regions and local offices. It shows who knows whom and how well, where the gaps are, and which key contacts have gone quiet. Every change is approved and audited, and Orbit scores every contact for the situation at hand.
-
-### Orbit®, the AI advisor
-
-<img src="docs/images/feature-orbit.jpg" alt="Know exactly who to call." width="100%">
-
-Describe what's happening, such as an industry event, a media interview or a project launch. Orbit reads your own relationship records, gives each candidate an AI score from 0 to 100 for that situation, and lays out who to call and when: now, today or this week. It recommends from your records rather than the open web, and contact names are never sent to the model. Orbit works with any OpenAI-compatible model.
-
-### Relationship records
-
-<img src="docs/images/feature-records.jpg" alt="Know who knows whom." width="100%">
-
-Each relationship records who in your team knows whom, how well (five strength levels, from None to Advocate), where they stand, and every interaction since. Twenty relationship types in five groups cover everything from reporters and investors to industry creators.
-
-### Coverage gaps
-
-<img src="docs/images/feature-gaps.jpg" alt="Mind the gaps." width="100%">
-
-Set the organizations each team should know. A target counts as covered once someone holds a Working relationship or better. Key contacts are flagged after 60 days without contact and others after 120, so gaps show up before they matter.
+One record of everyone your company knows, shared by HQ, regions and local offices. It shows who knows whom and how well, where the gaps are, and which key contacts have gone quiet. Every change is approved and audited, and Orbit gives every contact an AI score for the situation at hand.
 
 ### Dashboards for every level
 
@@ -54,6 +41,18 @@ HQ sees the whole country, region by region. A region sees its offices and where
 
 Every relationship belongs to one office, and that decides who can see and change it. The full permission matrix is visible in the app, so nobody has to guess.
 
+### Relationship records
+
+<img src="docs/images/feature-records.jpg" alt="Know who knows whom." width="100%">
+
+Each relationship records who in your team knows whom, how well (five strength levels, from None to Advocate), where they stand, and every interaction since. Twenty relationship types in five groups cover everything from reporters and investors to industry creators.
+
+### Coverage gaps
+
+<img src="docs/images/feature-gaps.jpg" alt="Mind the gaps." width="100%">
+
+Set the organizations each team should know. A target counts as covered once someone holds a Working relationship or better. Key contacts are flagged after 60 days without contact and others after 120, so gaps show up before they matter.
+
 ### Approvals and audit
 
 <img src="docs/images/feature-approvals.jpg" alt="Nothing changes without a yes." width="100%">
@@ -66,6 +65,18 @@ Edits, deletions and ownership transfers are requests until someone with the rig
 
 Upload an Excel or CSV file and a dry run checks every row before anything is written. Then five fields are filled for every relationship: type, focus, level, title and region. Rules decide what they're sure of and handle a thousand rows in under a second. AI is called only when a rule is less than 60% confident, and you confirm before anything is saved.
 
+### Orbit®, the AI advisor
+
+<img src="docs/images/feature-orbit.jpg" alt="Know exactly who to call." width="100%">
+
+Describe what's happening, such as an industry event, a media interview or a project launch. Orbit reads your own relationship records, gives each candidate an AI score from 0 to 100 for that situation, and lays out who to call and when: now, today or this week. It recommends from your records rather than the open web, and contact names are never sent to the model. Orbit works with any OpenAI-compatible model.
+
+### Orbit® on mobile
+
+<img src="docs/images/feature-mobile.jpg" alt="Orbit, in your pocket." width="100%">
+
+Now in beta. Open `/mobile` on a phone and add it to the home screen: there's no app to install. Ask Orbit in plain words and get the same records, scores and who to call first. Chat history stays on the device for seven days, and every screen is watermarked with the user's name and date. Mobile is available to HQ and Region users.
+
 ### Open and self-hosted
 
 <img src="docs/images/feature-open.jpg" alt="Yours to run. Yours to own." width="100%">
@@ -77,12 +88,6 @@ MIT-licensed and free for commercial use. Interorbit runs on MySQL and plugs int
 - **AI:** any OpenAI-compatible model. Without one, everything except Orbit keeps working, and classification runs on rules alone.
 - **Alerts:** sync results post to a WeCom group bot.
 - **Data in and out:** Excel and CSV.
-
-### Orbit® on mobile
-
-<img src="docs/images/feature-mobile.jpg" alt="Orbit, in your pocket." width="100%">
-
-Now in beta. Open `/mobile` on a phone and add it to the home screen: there's no app to install. Ask Orbit in plain words and get the same records, scores and who to call first. Chat history stays on the device for seven days, and every screen is watermarked with the user's name and date. Mobile is available to HQ and Region users.
 
 ### What's next
 
@@ -101,7 +106,9 @@ Ideas and contributions are welcome.
 
 ## Quick start
 
-### Try the demo (no database)
+The fastest way to look around is the [live demo](https://interorbit.vercel.app): pick a demo account on the sign-in page and click Continue.
+
+### Run the demo locally (no database)
 
 Requirements: Node.js 20 and npm.
 
